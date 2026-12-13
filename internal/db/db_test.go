@@ -127,6 +127,169 @@ func TestUpdateFilePathsPersistsTheNewPaths(t *testing.T) {
 	assert.Equal(t, "roms/pack.zip", updated.ContainerPath.String)
 }
 
+// Regla (S6): las consultas que releen un fichero cargan todas las columnas
+// que UpdateFileMetadata escribe. Un fichero releído no puede perder sus
+// huellas ni sus metadatos: el ciclo leer → escribir los borraría.
+func TestReadingAFileKeepsItsHashesAndMetadata(t *testing.T) {
+	t.Run("the pending files carry the hashes and the metadata", func(t *testing.T) {
+		database, err := db.InitDB(inMemoryDB)
+		require.NoError(t, err)
+		defer database.Close()
+
+		sessionID, err := database.CreateSession("/roms")
+		require.NoError(t, err)
+		fileID, err := database.AddFile(db.SessionFile{
+			SessionID:    sessionID,
+			RelativePath: "game.sfc",
+			Filename:     "game.sfc",
+		})
+		require.NoError(t, err)
+
+		// El fichero ya fue buscado: tiene huellas, metadatos y el motivo
+		// por el que no se identificó.
+		require.NoError(t, database.UpdateFileMetadata(db.SessionFile{
+			ID:              fileID,
+			SessionID:       sessionID,
+			RelativePath:    "game.sfc",
+			Filename:        "game.sfc",
+			HashMD5:         sql.NullString{String: "d41d8cd98f00b204e9800998ecf8427e", Valid: true},
+			HashSHA1:        sql.NullString{String: "da39a3ee5e6b4b0d3255bfef95601890afd80709", Valid: true},
+			HashCRC32:       sql.NullString{String: "d87f7e0c", Valid: true},
+			NameMetadata:    sql.NullString{String: "Super Mario World", Valid: true},
+			RegionMetadata:  sql.NullString{String: "USA", Valid: true},
+			YearMetadata:    sql.NullString{String: "1990", Valid: true},
+			CompanyMetadata: sql.NullString{String: "Nintendo", Valid: true},
+			NewName:         sql.NullString{String: "Super Mario World (USA)", Valid: true},
+			Status:          "not_found",
+			ErrorMessage:    sql.NullString{String: "the provider does not know the game", Valid: true},
+		}))
+
+		pending, err := database.GetPendingFiles(sessionID)
+		require.NoError(t, err)
+		require.Len(t, pending, 1)
+
+		reloaded := pending[0]
+		assert.Equal(t, "d41d8cd98f00b204e9800998ecf8427e", reloaded.HashMD5.String,
+			"the pending file must carry its md5")
+		assert.Equal(t, "da39a3ee5e6b4b0d3255bfef95601890afd80709", reloaded.HashSHA1.String,
+			"the pending file must carry its sha1")
+		assert.Equal(t, "d87f7e0c", reloaded.HashCRC32.String,
+			"the pending file must carry its crc32")
+		assert.Equal(t, "Super Mario World", reloaded.NameMetadata.String,
+			"the pending file must carry its name")
+		assert.Equal(t, "USA", reloaded.RegionMetadata.String,
+			"the pending file must carry its region")
+		assert.Equal(t, "1990", reloaded.YearMetadata.String,
+			"the pending file must carry its year")
+		assert.Equal(t, "Nintendo", reloaded.CompanyMetadata.String,
+			"the pending file must carry its company")
+		assert.Equal(t, "Super Mario World (USA)", reloaded.NewName.String,
+			"the pending file must carry the name the renamer proposed")
+		assert.Equal(t, "the provider does not know the game", reloaded.ErrorMessage.String,
+			"the pending file must carry the reason of its last outcome")
+
+		// El ciclo leer → escribir no puede borrar lo que hay en la base de
+		// datos: es lo que hace el renombrado con el fichero releído.
+		require.NoError(t, database.UpdateFileMetadata(reloaded))
+
+		var hashMD5, hashSHA1, hashCRC32 sql.NullString
+		var nameMetadata, regionMetadata, yearMetadata, companyMetadata sql.NullString
+		var newName, errorMessage sql.NullString
+		require.NoError(t, database.Conn.QueryRow(
+			`SELECT hash_md5, hash_sha1, hash_crc32, name_metadata, region_metadata,
+				year_metadata, company_metadata, new_name, error_message
+			FROM session_files WHERE id = ?`, fileID).
+			Scan(&hashMD5, &hashSHA1, &hashCRC32, &nameMetadata, &regionMetadata,
+				&yearMetadata, &companyMetadata, &newName, &errorMessage))
+		assert.Equal(t, "d41d8cd98f00b204e9800998ecf8427e", hashMD5.String,
+			"the md5 must survive the read and write cycle")
+		assert.Equal(t, "da39a3ee5e6b4b0d3255bfef95601890afd80709", hashSHA1.String,
+			"the sha1 must survive the read and write cycle")
+		assert.Equal(t, "d87f7e0c", hashCRC32.String,
+			"the crc32 must survive the read and write cycle")
+		assert.Equal(t, "Super Mario World", nameMetadata.String,
+			"the name must survive the read and write cycle")
+		assert.Equal(t, "USA", regionMetadata.String,
+			"the region must survive the read and write cycle")
+		assert.Equal(t, "1990", yearMetadata.String,
+			"the year must survive the read and write cycle")
+		assert.Equal(t, "Nintendo", companyMetadata.String,
+			"the company must survive the read and write cycle")
+		assert.Equal(t, "Super Mario World (USA)", newName.String,
+			"the proposed name must survive the read and write cycle")
+		assert.Equal(t, "the provider does not know the game", errorMessage.String,
+			"the reason must survive the read and write cycle")
+	})
+
+	t.Run("a file read by id carries the hashes and the metadata", func(t *testing.T) {
+		database, err := db.InitDB(inMemoryDB)
+		require.NoError(t, err)
+		defer database.Close()
+
+		sessionID, err := database.CreateSession("/roms")
+		require.NoError(t, err)
+		fileID, err := database.AddFile(db.SessionFile{
+			SessionID:    sessionID,
+			RelativePath: "game.sfc",
+			Filename:     "game.sfc",
+		})
+		require.NoError(t, err)
+
+		require.NoError(t, database.UpdateFileMetadata(db.SessionFile{
+			ID:              fileID,
+			SessionID:       sessionID,
+			RelativePath:    "game.sfc",
+			Filename:        "game.sfc",
+			HashMD5:         sql.NullString{String: "d41d8cd98f00b204e9800998ecf8427e", Valid: true},
+			HashSHA1:        sql.NullString{String: "da39a3ee5e6b4b0d3255bfef95601890afd80709", Valid: true},
+			HashCRC32:       sql.NullString{String: "d87f7e0c", Valid: true},
+			NameMetadata:    sql.NullString{String: "Super Mario World", Valid: true},
+			RegionMetadata:  sql.NullString{String: "USA", Valid: true},
+			YearMetadata:    sql.NullString{String: "1990", Valid: true},
+			CompanyMetadata: sql.NullString{String: "Nintendo", Valid: true},
+			NewName:         sql.NullString{String: "Super Mario World (USA)", Valid: true},
+			Status:          "found",
+			ErrorMessage:    sql.NullString{String: "the provider did not answer", Valid: true},
+		}))
+
+		reloaded, err := database.GetFileByID(fileID)
+		require.NoError(t, err)
+		assert.Equal(t, "d41d8cd98f00b204e9800998ecf8427e", reloaded.HashMD5.String,
+			"the file must carry its md5")
+		assert.Equal(t, "da39a3ee5e6b4b0d3255bfef95601890afd80709", reloaded.HashSHA1.String,
+			"the file must carry its sha1")
+		assert.Equal(t, "d87f7e0c", reloaded.HashCRC32.String,
+			"the file must carry its crc32")
+		assert.Equal(t, "Super Mario World", reloaded.NameMetadata.String,
+			"the file must carry its name")
+		assert.Equal(t, "USA", reloaded.RegionMetadata.String,
+			"the file must carry its region")
+		assert.Equal(t, "1990", reloaded.YearMetadata.String,
+			"the file must carry its year")
+		assert.Equal(t, "Nintendo", reloaded.CompanyMetadata.String,
+			"the file must carry its company")
+		assert.Equal(t, "Super Mario World (USA)", reloaded.NewName.String,
+			"the file must carry the name the renamer proposed")
+		assert.Equal(t, "the provider did not answer", reloaded.ErrorMessage.String,
+			"the file must carry the reason of its last outcome")
+
+		// El renombrado escribe el fichero que ha releído: sus huellas y sus
+		// metadatos no pueden desaparecer por el camino.
+		require.NoError(t, database.UpdateFileMetadata(*reloaded))
+
+		var hashMD5, nameMetadata, regionMetadata sql.NullString
+		require.NoError(t, database.Conn.QueryRow(
+			`SELECT hash_md5, name_metadata, region_metadata FROM session_files WHERE id = ?`, fileID).
+			Scan(&hashMD5, &nameMetadata, &regionMetadata))
+		assert.Equal(t, "d41d8cd98f00b204e9800998ecf8427e", hashMD5.String,
+			"the md5 must survive the read and write cycle")
+		assert.Equal(t, "Super Mario World", nameMetadata.String,
+			"the name must survive the read and write cycle")
+		assert.Equal(t, "USA", regionMetadata.String,
+			"the region must survive the read and write cycle")
+	})
+}
+
 func TestDBConfig(t *testing.T) {
 	database, _ := db.InitDB(inMemoryDB)
 	defer database.Close()
@@ -595,6 +758,11 @@ func snapshotDatabase(t *testing.T, path string) databaseSnapshot {
 // The live database is not part of the repository (git ignores it), so the
 // test is skipped when it is not there. The original file is never opened for
 // writing: only a copy of it is migrated.
+//
+// The live database can already carry the second migration when the
+// application has run on this machine. That is not a state the code has to
+// fix: the test then verifies that opening it keeps the rows and the counter
+// instead of failing on a precondition it cannot control.
 func TestMigrationAppliesOnACopyOfTheLiveDatabase(t *testing.T) {
 	livePath := filepath.Join("..", "..", "roms_renamer.db")
 	original, err := os.ReadFile(livePath)
@@ -607,8 +775,7 @@ func TestMigrationAppliesOnACopyOfTheLiveDatabase(t *testing.T) {
 	require.NoError(t, os.WriteFile(copyPath, original, 0o644))
 
 	before := snapshotDatabase(t, copyPath)
-	require.False(t, before.hasAttempts,
-		"the live database must still have the schema of the first migration")
+	alreadyMigrated := before.hasAttempts
 	t.Logf("BEFORE the migration: session_files=%d sessions=%d sample=%q attempts column=%v",
 		before.fileRows, before.sessionRows, before.sample, before.hasAttempts)
 
@@ -623,8 +790,14 @@ func TestMigrationAppliesOnACopyOfTheLiveDatabase(t *testing.T) {
 	assert.Equal(t, before.fileRows, after.fileRows, "the rows must survive the migration")
 	assert.Equal(t, before.sessionRows, after.sessionRows, "the sessions must survive the migration")
 	assert.Equal(t, before.sample, after.sample, "the rows must not change")
-	for _, attempts := range after.attemptsValues {
-		assert.Equal(t, 0, attempts, "the existing rows must start with the default counter")
+	if alreadyMigrated {
+		// The counter already existed: the migration must not touch it.
+		assert.Equal(t, before.attemptsValues, after.attemptsValues,
+			"the counter must not change when the migration runs on an already migrated database")
+	} else {
+		for _, attempts := range after.attemptsValues {
+			assert.Equal(t, 0, attempts, "the existing rows must start with the default counter")
+		}
 	}
 	require.NoError(t, database.Close())
 
@@ -638,9 +811,8 @@ func TestMigrationAppliesOnACopyOfTheLiveDatabase(t *testing.T) {
 		afterSecond.fileRows, afterSecond.sessionRows, afterSecond.sample, afterSecond.hasAttempts, afterSecond.attemptsValues)
 	assert.Equal(t, after.fileRows, afterSecond.fileRows, "the rows must survive the second migration")
 	assert.Equal(t, after.sample, afterSecond.sample, "the rows must not change on the second migration")
-	for _, attempts := range afterSecond.attemptsValues {
-		assert.Equal(t, 0, attempts, "the counter must not change when the migration runs again")
-	}
+	assert.Equal(t, after.attemptsValues, afterSecond.attemptsValues,
+		"the counter must not change when the migration runs again")
 
 	// The original file was never touched.
 	current, err := os.ReadFile(livePath)

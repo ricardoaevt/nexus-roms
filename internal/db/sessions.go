@@ -187,6 +187,35 @@ func (db *DB) IncrementFileAttempts(id int64) (int, error) {
 	return attempts, nil
 }
 
+// sessionFileColumns son las columnas que cargan las consultas de los
+// ficheros de una sesión.
+//
+// Coinciden con las columnas que UpdateFileMetadata escribe, más las que
+// identifican el fichero: un fichero releído tiene que llegar con sus
+// huellas y sus metadatos, o el siguiente guardado los borraría.
+const sessionFileColumns = "id, session_id, relative_path, filename, container_path, " +
+	"hash_md5, hash_sha1, hash_crc32, " +
+	"name_metadata, region_metadata, year_metadata, company_metadata, " +
+	"new_name, status, error_message, attempts"
+
+// scanSessionFile lee una fila de session_files.
+//
+// Los destinos siguen el orden de sessionFileColumns: un desajuste lo
+// denuncia el driver como un error de lectura, nunca como un dato corrupto.
+func scanSessionFile(scan func(dest ...any) error) (SessionFile, error) {
+	var f SessionFile
+	err := scan(
+		&f.ID, &f.SessionID, &f.RelativePath, &f.Filename, &f.ContainerPath,
+		&f.HashMD5, &f.HashSHA1, &f.HashCRC32,
+		&f.NameMetadata, &f.RegionMetadata, &f.YearMetadata, &f.CompanyMetadata,
+		&f.NewName, &f.Status, &f.ErrorMessage, &f.Attempts,
+	)
+	if err != nil {
+		return SessionFile{}, err
+	}
+	return f, nil
+}
+
 // GetPendingFiles returns the files of the session that still have to be
 // processed.
 //
@@ -194,12 +223,15 @@ func (db *DB) IncrementFileAttempts(id int64) (int, error) {
 // that reached the maximum number of attempts (configuration key
 // max_attempts): a resumed session must not process the same failed file
 // forever.
+//
+// The files carry every column that UpdateFileMetadata writes, so a file that
+// is queued again keeps its hashes and its metadata.
 func (db *DB) GetPendingFiles(sessionID int64) ([]SessionFile, error) {
 	maxAttempts, err := db.MaxAttempts()
 	if err != nil {
 		return nil, err
 	}
-	query := `SELECT id, session_id, relative_path, filename, container_path, status, attempts
+	query := `SELECT ` + sessionFileColumns + `
 		FROM session_files
 		WHERE session_id = ? AND status NOT IN ('found', 'renamed')`
 	args := []any{sessionID}
@@ -218,8 +250,7 @@ func (db *DB) GetPendingFiles(sessionID int64) ([]SessionFile, error) {
 
 	var files []SessionFile
 	for rows.Next() {
-		var f SessionFile
-		err := rows.Scan(&f.ID, &f.SessionID, &f.RelativePath, &f.Filename, &f.ContainerPath, &f.Status, &f.Attempts)
+		f, err := scanSessionFile(rows.Scan)
 		if err != nil {
 			return nil, err
 		}
@@ -233,12 +264,16 @@ func (db *DB) GetPendingFiles(sessionID int64) ([]SessionFile, error) {
 	return files, nil
 }
 
+// GetFileByID returns a file of a session.
+//
+// The file carries every column that UpdateFileMetadata writes, so a file
+// that is read again (to rename it, for example) keeps its hashes and its
+// metadata.
 func (db *DB) GetFileByID(id int64) (*SessionFile, error) {
-	query := `SELECT id, session_id, relative_path, filename, container_path, new_name, status, attempts FROM session_files WHERE id = ?`
+	query := `SELECT ` + sessionFileColumns + ` FROM session_files WHERE id = ?`
 	row := db.Conn.QueryRow(query, id)
 
-	var f SessionFile
-	err := row.Scan(&f.ID, &f.SessionID, &f.RelativePath, &f.Filename, &f.ContainerPath, &f.NewName, &f.Status, &f.Attempts)
+	f, err := scanSessionFile(row.Scan)
 	if err != nil {
 		return nil, err
 	}
