@@ -461,6 +461,32 @@ func TestScreenScraperServerErrorIsTransient(t *testing.T) {
 	assert.True(t, scraper.IsTransient(err), "a server error must be retried")
 }
 
+// TestTheGamesDBNotFoundIsNotAFailure pins the rule that a 404 from the
+// provider is an unknown game, not a failure. The orchestrator tells the two
+// apart: a provider that fails leaves the file in the error state, so a 404
+// that arrives as an error would report a game nobody knows as a broken
+// lookup.
+func TestTheGamesDBNotFoundIsNotAFailure(t *testing.T) {
+	database, _ := db.InitDB(inMemoryDB)
+	defer database.Close()
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	defer server.Close()
+
+	creds := &db.APICredentials{
+		APIKey:       "key123",
+		BaseURL:      server.URL,
+		SearchByHash: true,
+	}
+	client := scraper.NewTheGamesDBClient(creds, database)
+
+	meta, err := client.SearchByHash(context.Background(), scraper.SearchQuery{HashSHA1: "sha1-123"})
+	assert.NoError(t, err)
+	assert.Nil(t, meta, "a 404 is an unknown game, not a failure")
+}
+
 func TestTheGamesDBClient(t *testing.T) {
 	database, _ := db.InitDB(inMemoryDB)
 	defer database.Close()

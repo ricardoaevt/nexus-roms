@@ -71,7 +71,16 @@ func (s *TheGamesDBClient) doRequest(ctx context.Context, apiPath string, params
 	}
 	defer resp.Body.Close()
 
-	if resp.StatusCode != http.StatusOK {
+	switch resp.StatusCode {
+	case http.StatusOK:
+		// The answer is processed below.
+	case http.StatusNotFound:
+		// The game is unknown to the provider: it is not a failure, the
+		// caller falls back to the search by name. The orchestrator tells an
+		// unknown game apart from a provider that failed, so a 404 must not
+		// arrive as an error.
+		return nil, nil
+	default:
 		// The status of the answer is translated into a classified error: an
 		// authentication, permission or quota rejection must not be retried.
 		return nil, &HTTPError{Status: resp.StatusCode, StatusText: resp.Status}
