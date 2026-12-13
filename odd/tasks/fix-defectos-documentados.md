@@ -125,3 +125,47 @@ declaradas por cada tarea.
 - D3 (decision, parent): la pausa se persiste como `paused` y la reanudación como
   `running`, para que `Start` (`:267`) pueda reanudarla y `CheckPreviousSession`
   (`app.go:108-140`) informe del estado real.
+- E1 (parent verification, T1-T4): cuatro escritores, uno por superficie, en un solo lote.
+  Cada uno escribió primero el test RED, observó el fallo, corrigió y observó el GREEN.
+  T1 (`64cfb99`): sufijo de duplicado con los nanosecondos completos, destino revalidado
+  antes de cada intento, error explícito en lugar de sobrescribir. T2 (`3f34248`): el
+  filtro de romsets acepta un contenedor de más de diez miembros si sus miembros
+  comparten el nombre base normalizado; con diez o menos no cambia nada. T3 (`e4eeb1f`,
+  `f2b07d4`): las consultas cargan las columnas que `UpdateFileMetadata` escribe, la
+  pausa y la reanudación se persisten, y un fallo de proveedor deja el fichero en
+  `error` con su motivo. T4 (`e6f9399`): los tres estados terminales liberan la interfaz
+  por el mismo camino y `base_url` se conserva cuando llega vacía.
+- E2 (parent verification, T5): integración en verde: `gofmt -l .` sin salida, `go vet
+  ./...` limpio, `go test ./... -count=1` y `go test -race -count=1 ./...` con los siete
+  paquetes en verde, `npm run build` del frontend en verde, y el contrato público
+  intacto (`git diff 69fd763..HEAD -- app.go frontend/wailsjs/` vacío; los once métodos
+  vinculados con su firma). El test de la migración sobre la base viva
+  (`internal/db/db_test.go:761`) fallaba por el estado de la máquina (la base local ya
+  estaba migrada): se ajustó para que verifique lo que sí depende del código, sin
+  tocar el `.db` del usuario.
+- E3 (verificador independiente, `gentle-ai-verify`): veredicto favorable sobre las ocho
+  correcciones, con 15 sondas propias (RED reproducido en la base 69fd763 y GREEN en el
+  candidato) y la salida de los eventos byte a byte idéntica entre base y candidato.
+  Ningún hallazgo bloqueante. Cinco salvedades registradas: (1) el 404 de TheGamesDB
+  llegaba como fallo — corregido en `1dbbfdf`; (2) un fichero en `error` pierde el
+  motivo si se intenta renombrar, camino no alcanzable desde la interfaz; (3) el
+  orquestador no es reutilizable entre ejecuciones, preexistente y no alcanzable desde
+  la interfaz; (4) queda la ventana TOCTOU entre la comprobación y `os.Rename`; (5) el
+  test de la migración depende del estado de la máquina.
+- E4 (T7, revisión nativa con RDD activo): el `assess` devolvió riesgo alto (ítem 1, el
+  renombrador escribe sobre los ficheros del usuario) y `reviewDue`. El rango completo
+  (69fd763..HEAD) no entra en el presupuesto de contexto de los revisores
+  (`lens_context_budget_exceeded`): el rango incluía el commit de diseño de otra sesión
+  en la misma rama. Reducido al commit del renombrador en un worktree aparte
+  (`/tmp/nexus-review-renamer`), el `start` llegó al consentimiento y este fue
+  **rechazado** para ese candidato: no se creó autoridad de revisión, así que no hay
+  nada que abandonar ni reparar. La revisión nativa queda sin hacer, no aprobada.
+- E5 (T6): 30 documentos actualizados (los que describían los defectos y los que
+  tienen entre sus fuentes código corregido), cada hallazgo corregido anotado con su
+  commit, y `docs-check` en verde: "34 document(s), all current at 74e7164". El contrato
+  de la API se regeneró con `node scripts/gen-api-docs.mjs`.
+- E6 (T8): las correcciones van en seis commits de trabajo, uno por unidad y por
+  comportamiento (`64cfb99`, `3f34248`, `e4eeb1f`, `f2b07d4`, `e6f9399`, `1dbbfdf`), más
+  el documento de tarea (`2fb2f14`) y la documentación (`7911342`). El cambio del README
+  que el usuario tenía sin confirmar sigue sin commitear, y los commits de la otra
+  sesión de diseño (`89c4770`, `74e7164`) no se han tocado.
