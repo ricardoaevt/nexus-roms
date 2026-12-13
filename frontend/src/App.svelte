@@ -24,7 +24,7 @@
 
   // Modal de sesión previa
   let showSessionModal = false;
-  let sessionInfo = null; // { found, status, total_files, done_files }
+  let sessionInfo = null; // { found, status, total_files, done_files, failed_files }
   let isScraping = false;
 
   // Config fields
@@ -33,6 +33,10 @@
   let tgdbApiKey = '';
   let namingTemplate = '{Name} ({Region})';
   let workerCount = 4;
+  let requestsPerSecond = 4;
+  let maxAttempts = 3;
+  let quotaLimitScreenscraper = 0;
+  let quotaLimitTheGamesDB = 0;
   let ssSearchByHash = true;
   let ssSearchByName = true;
   let ssActive = true;
@@ -92,7 +96,11 @@
       }
 
       namingTemplate = await GetConfigValue('naming_template', '{Name} ({Region})');
-      workerCount = parseInt(await GetConfigValue('worker_count', '4'));
+      workerCount = readNumberSetting(await GetConfigValue('worker_count', '4'), 4, 1);
+      requestsPerSecond = readNumberSetting(await GetConfigValue('requests_per_second', '4'), 4);
+      maxAttempts = readNumberSetting(await GetConfigValue('max_attempts', '3'), 3);
+      quotaLimitScreenscraper = readNumberSetting(await GetConfigValue('quota_limit_screenscraper', '0'), 0);
+      quotaLimitTheGamesDB = readNumberSetting(await GetConfigValue('quota_limit_thegamesdb', '0'), 0);
       searchByHash = (await GetConfigValue('search_by_hash', 'true')) === 'true';
       searchByName = (await GetConfigValue('search_by_name', 'true')) === 'true';
       
@@ -150,15 +158,55 @@
     }
   }
 
+  // readNumberSetting turns a configuration value into a number for the form.
+  // A missing or invalid value keeps the default, so a typo in the database
+  // never reaches the form as garbage.
+  function readNumberSetting(raw, fallback, min = 0) {
+    const parsed = parseInt(raw, 10);
+    if (Number.isNaN(parsed) || parsed < min) {
+      return fallback;
+    }
+    return parsed;
+  }
+
+  // saveNumberSetting stores a numeric setting.
+  // An empty field keeps the default value of the key, and an invalid value is
+  // never stored: the problem is reported in the console instead.
+  async function saveNumberSetting(key, label, value, fallback, min = 0) {
+    if (value === undefined || value === null || value === '') {
+      await SaveConfigValue(key, String(fallback));
+      addLog(`${label} vacío: se aplica el valor por defecto (${fallback})`, 'warning');
+      return true;
+    }
+    const parsed = Number(value);
+    if (!Number.isInteger(parsed) || parsed < min) {
+      addLog(`Valor inválido en "${label}": debe ser un número entero mayor o igual a ${min}`, 'error');
+      return false;
+    }
+    await SaveConfigValue(key, String(parsed));
+    return true;
+  }
+
   async function saveConfig() {
     try {
       await SaveAPICredentials('screenscraper', screenScraperUser, screenScraperPass, '', '', ssSearchByHash, ssSearchByName, ssActive);
       await SaveAPICredentials('thegamesdb', '', '', tgdbApiKey, '', tgdbSearchByHash, tgdbSearchByName, tgdbActive);
       
       await SaveConfigValue('naming_template', namingTemplate);
-      await SaveConfigValue('worker_count', workerCount.toString());
 
-      addLog('Configuración sincronizada correctamente', 'success');
+      const stored = [
+        await saveNumberSetting('worker_count', 'Trabajadores en paralelo', workerCount, 4, 1),
+        await saveNumberSetting('requests_per_second', 'Solicitudes por segundo', requestsPerSecond, 4),
+        await saveNumberSetting('max_attempts', 'Intentos por archivo', maxAttempts, 3),
+        await saveNumberSetting('quota_limit_screenscraper', 'Cuota mensual de ScreenScraper', quotaLimitScreenscraper, 0),
+        await saveNumberSetting('quota_limit_thegamesdb', 'Cuota mensual de TheGamesDB', quotaLimitTheGamesDB, 0)
+      ];
+
+      if (stored.every(Boolean)) {
+        addLog('Configuración sincronizada correctamente', 'success');
+      } else {
+        addLog('Configuración sincronizada con errores: revisa los valores señalados', 'error');
+      }
       await refreshAPICounts();
     } catch (e) {
       addLog(`Error al sincronizar: ${e}`, 'error');
@@ -199,22 +247,42 @@
     
     try {
       const errors = await ApplyRenaming(selectedIds);
-      
-      matchedFiles = matchedFiles.map(f => {
-        if (selectedIds.includes(f.id)) {
-          // If in errors, leave it as is or mark error
-          const isError = errors && errors.some(e => e.filename === f.original || e.filename === f.proposed);
-          if (!isError) {
-            return { ...f, status: 'renamed', selected: false };
-          }
+
+      // The backend reports every failure with the stable id of the row it
+      // belongs to (file_id). A failure without id belongs to the operation
+      // itself and is not attached to any row. The first failure of a row is
+      // the one shown in the table: it is the reason the file was not renamed.
+      // An operation-level failure (file_id === 0) means the renaming could
+      // not be carried out at all: no row may be shown as renamed then.
+      const operationFailed = (errors || []).some(e => !e.file_id);
+      const fileFailures = new Map();
+      for (const e of errors || []) {
+        if (e.file_id > 0 && !fileFailures.has(e.file_id)) {
+          fileFailures.set(e.file_id, e);
         }
-        return f;
+      }
+
+      matchedFiles = matchedFiles.map(f => {
+        if (!selectedIds.includes(f.id)) return f;
+        const failure = fileFailures.get(f.id);
+        if (failure) {
+          // The rename failed: the row keeps a visible failed state, it is
+          // never shown as renamed.
+          return { ...f, status: 'error', error: failure.reason };
+        }
+        if (operationFailed) {
+          // The operation failed without telling which file: the row is not
+          // renamed, it stays as it was so the user can retry it.
+          return { ...f, status: 'error', error: 'La operación de renombrado falló' };
+        }
+        return { ...f, status: 'renamed', selected: false };
       });
 
-      if (errors && errors.length > 0) {
-        renameErrors = errors;
+      const allErrors = errors || [];
+      if (allErrors.length > 0) {
+        renameErrors = allErrors;
         showRenameErrorsModal = true;
-        addLog(`Hubo ${errors.length} errores al renombrar`, 'error');
+        addLog(`Hubo ${allErrors.length} errores al renombrar`, 'error');
       } else {
         addLog(`Renombrado de ${selectedIds.length} archivos exitoso`, 'success');
       }
@@ -346,14 +414,22 @@
                 </thead>
                 <tbody>
                   {#each matchedFiles as match}
-                    <tr class={match.status === 'renamed' ? 'row-renamed' : ''}>
+                    <tr class={match.status === 'renamed' ? 'row-renamed' : (match.status === 'error' ? 'row-error' : '')}>
                       <td style="text-align: center;">
                         <input type="checkbox" bind:checked={match.selected} disabled={match.status === 'renamed'}>
                       </td>
                       <td class="original">{match.original}</td>
                       <td class="proposed">
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" style="margin-right: 8px; color: var(--success);"><polyline points="20 6 9 17 4 12"/></svg>
-                        {match.proposed}
+                        {#if match.status === 'error'}
+                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" style="margin-right: 8px; color: var(--error);"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                          <span style="display: block;">
+                            {match.proposed}
+                            <div style="color: var(--error); font-size: 0.7rem; font-weight: 500; margin-top: 0.2rem;">{match.error}</div>
+                          </span>
+                        {:else}
+                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" style="margin-right: 8px; color: var(--success);"><polyline points="20 6 9 17 4 12"/></svg>
+                          {match.proposed}
+                        {/if}
                       </td>
                     </tr>
                   {/each}
@@ -470,6 +546,32 @@
               <span class="label">Parallel Workers (CPU/IO)</span>
               <input type="number" bind:value={workerCount} min="1" max="16">
             </div>
+
+            <h3 style="font-size: 0.8rem; letter-spacing: 0.1em; color: var(--secondary); font-weight: 800; text-transform: uppercase;">Red y Cuotas</h3>
+
+            <div class="field-group">
+              <span class="label">Solicitudes por segundo</span>
+              <input type="number" bind:value={requestsPerSecond} min="0" step="1">
+              <div class="field-hint">Límite global de peticiones a los proveedores (0 = sin límite).</div>
+            </div>
+
+            <div class="field-group">
+              <span class="label">Intentos por archivo</span>
+              <input type="number" bind:value={maxAttempts} min="0" step="1">
+              <div class="field-hint">Intentos de procesado por archivo antes de dejarlo fuera al reanudar (0 = sin límite).</div>
+            </div>
+
+            <div class="field-group">
+              <span class="label">Cuota mensual ScreenScraper</span>
+              <input type="number" bind:value={quotaLimitScreenscraper} min="0" step="1">
+              <div class="field-hint">Máximo de peticiones mensuales a ScreenScraper (0 = sin límite).</div>
+            </div>
+
+            <div class="field-group">
+              <span class="label">Cuota mensual TheGamesDB</span>
+              <input type="number" bind:value={quotaLimitTheGamesDB} min="0" step="1">
+              <div class="field-hint">Máximo de peticiones mensuales a TheGamesDB (0 = sin límite).</div>
+            </div>
           </section>
         </div>
       </div>
@@ -520,9 +622,13 @@
         <span style="color: var(--text-secondary);">Archivos totales</span>
         <span style="color: var(--text-primary); font-weight: 700;">{sessionInfo.total_files}</span>
       </div>
-      <div style="display: flex; justify-content: space-between;">
+      <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
         <span style="color: var(--text-secondary);">Encontrados</span>
         <span style="color: var(--success); font-weight: 700;">{sessionInfo.done_files} / {sessionInfo.total_files}</span>
+      </div>
+      <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
+        <span style="color: var(--text-secondary);">Fallidos</span>
+        <span style="color: var(--warning); font-weight: 700;">{sessionInfo.failed_files || 0}</span>
       </div>
       <div style="margin-top: 0.75rem;">
         <div style="height: 4px; background: rgba(255,255,255,0.08); border-radius: 2px; overflow: hidden;">
@@ -589,7 +695,7 @@
     <div class="scrollbar" style="background: rgba(0,0,0,0.25); border: 1px solid var(--glass-border); border-radius: 12px; padding: 1rem; max-height: 300px; overflow-y: auto; margin-bottom: 1.5rem;">
       {#each renameErrors as err}
         <div style="margin-bottom: 0.75rem; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 0.5rem;">
-          <div style="font-weight: bold; color: var(--primary); font-family: monospace; font-size: 0.8rem;">{err.filename}</div>
+          <div style="font-weight: bold; color: var(--primary); font-family: monospace; font-size: 0.8rem;">{err.file_id > 0 ? err.filename : 'Error del sistema'}</div>
           <div style="color: var(--error); font-size: 0.75rem;">{err.reason}</div>
         </div>
       {/each}
@@ -640,6 +746,21 @@
   @keyframes slideUp {
     from { transform: translateY(20px); opacity: 0; }
     to   { transform: translateY(0);    opacity: 1; }
+  }
+
+  .field-hint {
+    font-size: 0.6rem;
+    color: var(--text-secondary);
+    margin-top: 0.5rem;
+    line-height: 1.8;
+  }
+
+  .row-error {
+    background: rgba(239, 68, 68, 0.08);
+  }
+
+  .row-error td.original {
+    color: var(--error);
   }
 </style>
 

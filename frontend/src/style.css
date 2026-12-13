@@ -184,7 +184,8 @@ nav {
 }
 
 input[type="text"], 
-input[type="password"] {
+input[type="password"],
+input[type="number"] {
   width: 100%;
   background: rgba(0, 0, 0, 0.3);
   border: 1px solid var(--glass-border);
