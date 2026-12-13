@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"github.com/nwaples/rardecode"
@@ -86,6 +87,11 @@ func ScanDirectory(root string) ([]ScannedFile, error) {
 	return files, errors.Join(archiveErrs...)
 }
 
+// baseNameMarker localiza el marcador final de disco, revisión o parte de un nombre
+// de fichero: "(Disco N)", "(Disc N)", "(CD N)", "(Rev N)", "(Part N)" o "(Parte N)",
+// en minúsculas o mayúsculas y con espacios variables alrededor.
+var baseNameMarker = regexp.MustCompile(`(?i)\s*\(\s*(?:disco|disc|cd|rev|part|parte)\s*\d+\s*\)\s*$`)
+
 // isValidArchiveCollection aplica heurística para determinar si los archivos dentro
 // de un contenedor comprimido están relacionados (ej. discos múltiples) o si
 // es un paquete desconectado (romset/recopilación).
@@ -97,7 +103,9 @@ func isValidArchiveCollection(files []ScannedFile) bool {
 		return true
 	}
 	if len(files) > 10 {
-		return false // Umbral lógico excedido, probablemente es un romset
+		// Umbral lógico excedido: solo se acepta si todos los miembros pertenecen
+		// a un único título (juego con muchos discos, DLCs, parches o expansiones).
+		return shareSingleBaseName(files)
 	}
 
 	prefix := files[0].Filename
@@ -123,6 +131,27 @@ func isValidArchiveCollection(files []ScannedFile) bool {
 	}
 
 	return true
+}
+
+// shareSingleBaseName informa si todos los miembros del contenedor pertenecen a un
+// mismo título, comparando el nombre base normalizado de cada uno.
+func shareSingleBaseName(files []ScannedFile) bool {
+	base := normalizedBaseName(files[0].Filename)
+	for _, f := range files[1:] {
+		if !strings.EqualFold(base, normalizedBaseName(f.Filename)) {
+			return false
+		}
+	}
+	return true
+}
+
+// normalizedBaseName devuelve el nombre base normalizado de un fichero: el nombre
+// sin extensión y sin el marcador final de disco, revisión o parte. Por ejemplo,
+// "Juego (Disco 2).nes" y "Juego (Rev 1).nes" comparten el nombre base "Juego".
+func normalizedBaseName(filename string) string {
+	name := strings.TrimSuffix(filename, filepath.Ext(filename))
+	name = baseNameMarker.ReplaceAllString(name, "")
+	return strings.TrimSpace(name)
 }
 
 func longestCommonPrefix(a, b string) string {
