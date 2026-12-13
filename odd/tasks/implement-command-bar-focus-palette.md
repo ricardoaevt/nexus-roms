@@ -1,6 +1,6 @@
 # Nexus ROMs — apply direction 03 with direction 10's palette
 
-Implement the command-bar interface of design direction 03 in the real Wails + Svelte app, using the colour palette of design direction 10. The redesign replaces the dashboard layout of `frontend/src/App.svelte` and the whole visual system of `frontend/src/style.css`, while keeping every capability the app has today.
+Apply a design direction of the set to the real Wails + Svelte app, using the colour palette of design direction 10. The first unit applied the command-bar structure of direction 03; this unit reopens the work with the rail-and-inspector structure of direction 02, keeping direction 10's palette. The redesign replaces the layout of `frontend/src/App.svelte` and the component system of `frontend/src/style.css`, while keeping every capability the app has today.
 
 ## Specs
 
@@ -44,19 +44,22 @@ Focus ring: `#7fe3ff` at 2px with a 2px offset. It must stay distinguishable fro
 
 Direction 03's own palette (`#05060a`, `#070910`, `#0b0e14`, `#818cf8`, `#b6c2d2`, `#8b98ab`) is discarded. Direction 03's structural choices survive.
 
-### S3 — Structure (from direction 03)
+### S3 — Structure (from direction 02)
 
-Top to bottom, on the Scan tab:
+Left to right, on the Scan workspace:
 
-1. **Command bar** — one wide command/search field spanning the app, with a `⌘K` hint at its right edge; the engine status pill and the ScreenScraper quota sit at the far right of the same bar. The product name and the `Scan / Results / Settings` navigation live in the same bar, at its left.
-2. **Command strip** — the source folder field with its browse button, and the `Start engine / Pause / Resume / Stop` controls, in one compact row.
-3. **Filter row** — filter chips with the visible result count and the sort control. The chips are the states the table can show: all, ready, conflict, failed, renamed.
-4. **Results table** — dense rows of about 32px with the columns: checkbox, original filename, proposed name, platform, year, provider, confidence, state. The proposed name is an inline editable field. The state column carries an icon and a word, never colour alone.
-5. **Bulk bar** — pinned to the bottom: `N selected`, `Rename`, `Clear selection`, and the keyboard shortcut legend.
+1. **Rail, 72px, full height** — the app mark on top, then `Scan`, `Results` and `Settings`, each an icon over a label. The active item is marked with a 3px left accent bar. The rail replaces the brand block and the navigation of the command bar; the product name stays in the window title.
+2. **Top bar of the work area** — the source folder path with its `Choose folder` button at the left, the search field in the middle, and the engine status pill with the `Pause` / `Stop` controls at the right. The quota meters move into the settings pane and the inspector, not into this bar.
+3. **Results header** — the `Results` heading with the count line (`12 matches · 2,048 files in library`) at the left, the sort control at the right.
+4. **Filter row** — the state chips (`All`, `Ready`, `Conflict`, `Failed`, `Renamed`) at the left, the `Rename selected` action at the right.
+5. **Dense table** — rows of about 32px with the columns: checkbox, original file, proposed name, platform, year, provider, confidence, state. The selected row is marked with a left accent bar and a tinted background. The proposed name is a read-only field (see L7), not an editable one. The state column carries an icon and a word, never colour alone.
+6. **Inspector, 320px, right** — the heading with the position (`7 of 12`), the cover placeholder, the title, the platform · region · year line, the original file name, the state badge, then Developer, Genre, Players and Rating, then Source (the provider and how it matched), the confidence meter with its percentage, the hash, and the proposed name with its template tokens broken down.
+
+The log stays a collapsible drawer under the table: direction 02 does not carry one, but the engine needs it and the parity rule keeps it.
+
+`Results` must not duplicate `Scan`: in `Scan` the engine controls are live and the table shows the run as it arrives; in `Results` the engine controls collapse to a compact status and the selection, the inspector and the rename action are the focus.
 
 The settings tab keeps every field it has today, restyled with the same palette, and the `Save changes` action sits in a sticky footer of the settings pane, next to the fields it saves, not in a distant header.
-
-The log stream stops being a permanent half-screen panel: it becomes a collapsible drawer under the table, opened on demand, with the last entries visible when collapsed.
 
 ### S4 — Functional parity (nothing may be lost)
 
@@ -106,6 +109,10 @@ The applied direction is recorded as a new artboard, `design/interface-direction
 - T2 | S2,S3,S4,S5 | worker | frontend/src/style.css + frontend/src/App.svelte (one coupled unit)
 - T3 | S4 | inline | parity pass over every Wails binding and every behaviour
 - T4 | S6 | inline | build, launch the real app, capture the window, report the handoff
+- T5 | S3,S7 | worker | design/interface-directions/12-rail-inspector-focus-palette.html + design.json entry
+- T6 | S2,S3,S4,S5 | worker | frontend/src/style.css + frontend/src/App.svelte for the rail and inspector structure (one coupled unit)
+- T7 | S4 | inline | parity pass over the reopened unit
+- T8 | S6 | inline | build, launch the real app, capture the window, report the handoff
 
 ## Log
 
@@ -119,3 +126,7 @@ The applied direction is recorded as a new artboard, `design/interface-direction
 - L8 (evidence): the real app was built with `wails build` and launched; its window was captured at 2048x1536 and both tabs were inspected. The first render exposed four defects that the static checks had missed, all fixed and re-verified in a second capture: the filter chips printed the raw state keys ("state all 0") instead of human labels, the naming template overflowed the Proposed name column onto PLATFORM, the native sort select rendered in the light system theme, and the native number spinners read as light widgets on the dark surface. `npm run build` is warning-free and `wails build` produces `build/bin/nexus-roms`.
 - L9 (gap): the Platform, Year, Provider and Confidence columns stay empty because the `progress` event of the Go backend carries no per-file metadata. Filling them needs a backend change plus regenerated bindings; the columns are shown with an explicit note rather than hidden, so the gap is visible instead of silent.
 - L10 (commit): the work unit is committed as `50423ab` on `feat/robustez-roms` — 9 files, 4,382 insertions and 1,023 deletions. It is far past the ~400-line review slice: the stylesheet and the markup are one coupled unit, because splitting them would leave the app in a broken intermediate state between the two commits. The delivery shape when publishing is still the user's; the split that keeps every commit working is the token layer and the component system in `frontend/src/style.css` in one commit, and the markup in `frontend/src/App.svelte` in another, with the artboard and the documents in a third.
+- L11 (user): the user asked for the structure of direction 02 with the colours of direction 10, pointing at the `Rail and inspector` artboard on the canvas.
+- L12 (decision): the structure requirement of S3 is reopened with direction 02's rail and inspector; the palette of S2 does not change, so the `:root` token block of `frontend/src/style.css` stays exactly as it is and only the component system and the markup are rewritten. The applied direction becomes artboard 12, `12-rail-inspector-focus-palette.html`, and the canvas records it as the chosen one; artboard 11 stays as the record of the command-bar unit.
+- L13 (gap): the inspector of direction 02 is built around metadata the Go backend does not send today. `internal/orchestrator.Progress` carries only the id, the counters, the current file, the proposed name, the status, the message and the api counts, so Developer, Genre, Players, Rating, the hash, the platform, the year, the provider and the confidence cannot be filled from the frontend alone. The inspector must render those fields with an explicit unavailable state rather than inventing values or hiding the fields. Filling them for real needs a new backend binding that returns the metadata of a file row, which is a separate unit with its own Go tests.
+- L14 (evidence): the app was rebuilt with `wails build`, launched and captured at the 1024x768 window the app actually uses. The first capture showed the inspector and the Start engine button pushed out of the viewport: the table carried `min-width: 1000px` and the wrapper panel shares the same class name, so the table forced the workspace past the window and every bar inside it overflowed too. The fixed minimum is gone, the four columns the engine cannot fill are dropped below 1200px, and the selection actions take their own row below the chips. A second capture confirms the rail, the top bar, the results header, the filter row, the table, the inspector and the log drawer all fit.

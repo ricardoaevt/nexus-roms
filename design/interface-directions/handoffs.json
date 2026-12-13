@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "chosen": "11-command-bar-focus-palette.html",
+  "chosen": "12-rail-inspector-focus-palette.html",
   "handoffs": {
     "11-command-bar-focus-palette.html": {
       "status": "implemented",
@@ -10,6 +10,14 @@
       "implementedAt": "2026-12-13T14:28:42.902Z",
       "feature": "odd/tasks/redesign-interface-directions.md",
       "note": "Applied in frontend/src/App.svelte and frontend/src/style.css: direction 03's command bar, command strip, state chips, dense results table and pinned bulk bar, with direction 10's neutral dark palette and teal accent. The log is a collapsible drawer; the settings pane keeps every field with a sticky save footer. Verified in the real app (wails build, both tabs captured and the four render defects fixed). Known gap: Platform, Year, Provider and Confidence stay empty until the backend sends per-file metadata."
+    },
+    "12-rail-inspector-focus-palette.html": {
+      "status": "sent",
+      "queued": false,
+      "sentAt": "2026-12-13T14:52:53.982Z",
+      "startedAt": null,
+      "implementedAt": null,
+      "feature": "odd/tasks/redesign-interface-directions.md"
     }
   }
 }

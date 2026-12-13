@@ -80,6 +80,13 @@
       "tradeoff": "Direction 03's density with direction 10's calm palette: fastest for a keyboard-first expert, but the hidden affordances still intimidate a first-time user.",
       "width": 1440,
       "height": 900
+    },
+    {
+      "file": "12-rail-inspector-focus-palette.html",
+      "title": "Rail and inspector, focus palette",
+      "tradeoff": "Direction 02's rail and inspector with direction 10's calm palette: the best per-item decision support, but the inspector still takes 320 px from the table on smaller windows.",
+      "width": 1440,
+      "height": 900
     }
   ]
 }
