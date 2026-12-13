@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"romsRename/internal/db"
@@ -48,50 +49,47 @@ func (s *TheGamesDBClient) doRequest(ctx context.Context, apiPath string, params
 	params.Set("apikey", s.creds.APIKey)
 	fullURL := fmt.Sprintf("%s/%s?%s", baseURL, apiPath, params.Encode())
 
-	// Tracking
-	period := time.Now().Format("2006-01")
-	cfgKey := "api_tracker_thegamesdb"
-	cfgValue := s.database.GetConfig(cfgKey, "{}")
-	var trackerData struct {
-		Period string `json:"Period"`
-		Count  int    `json:"Count"`
+	// The monthly quota of the provider is consumed before the request: a
+	// provider that reached its limit is not called again.
+	if _, err := consumeQuota(s.database, providerTheGamesDB); err != nil {
+		return nil, fmt.Errorf("%s quota: %w", s.Name(), err)
 	}
-	_ = json.Unmarshal([]byte(cfgValue), &trackerData)
 
-	if trackerData.Period != period {
-		trackerData.Period = period
-		trackerData.Count = 1
-	} else {
-		trackerData.Count++
-	}
-	newData, _ := json.Marshal(trackerData)
-	s.database.SaveConfig(cfgKey, string(newData))
+	// The URL carries the api key, so it is never printed as it is.
+	slog.Info("the provider request is sent", "provider", s.Name(), "url", maskSecrets(fullURL))
 
 	req, err := http.NewRequestWithContext(ctx, "GET", fullURL, nil)
 	if err != nil {
-		return nil, err
+		return nil, sanitizeError(err)
 	}
 
 	resp, err := s.http.Do(req)
 	if err != nil {
-		return nil, err
+		// The transport error embeds the request URL: the api key is masked
+		// before the error is reported.
+		return nil, sanitizeError(err)
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("TGDB error: %s", resp.Status)
+		// The status of the answer is translated into a classified error: an
+		// authentication, permission or quota rejection must not be retried.
+		return nil, &HTTPError{Status: resp.StatusCode, StatusText: resp.Status}
 	}
 
 	return io.ReadAll(resp.Body)
 }
 
 func (s *TheGamesDBClient) SearchByHash(ctx context.Context, query SearchQuery) (*Metadata, error) {
-	if s.creds.APIKey == "" || query.HashMD5 == "" {
+	// The API expects the SHA1 of the rom: a search with the MD5 never
+	// matches. Without a SHA1 there is nothing to search for, so no request
+	// is sent and the quota of the provider is not consumed.
+	if s.creds.APIKey == "" || query.HashSHA1 == "" {
 		return nil, nil
 	}
 
 	params := url.Values{}
-	params.Add("hash", query.HashMD5)
+	params.Add("hash", query.HashSHA1)
 
 	body, err := s.doRequest(ctx, "Games/ByHash", params)
 	if err != nil || body == nil {

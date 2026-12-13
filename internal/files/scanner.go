@@ -2,6 +2,7 @@ package files
 
 import (
 	"archive/zip"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -22,15 +23,25 @@ var ArchiveExtensions = map[string]bool{
 	".zip": true, ".rar": true, ".7z": true,
 }
 
+// ScannedFile is a rom found by the scanner.
+//
+// A rom that lives inside an archive is reported with the name of its member
+// in RelativePath and the path of the container in ContainerPath: the
+// container is what identifies the rom, so no extra flag is needed.
 type ScannedFile struct {
 	RelativePath  string
 	Filename      string
 	ContainerPath string // Si está dentro de un ZIP/RAR/7Z
-	IsArchive     bool
 }
 
+// ScanDirectory walks root and returns the ROM files found.
+//
+// An archive that cannot be listed is not skipped silently: the failure is
+// collected and returned to the caller together with the files that could be
+// scanned, so the caller can decide what to do with it.
 func ScanDirectory(root string) ([]ScannedFile, error) {
 	var files []ScannedFile
+	var archiveErrs []error
 
 	err := filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
 		if err != nil {
@@ -44,7 +55,10 @@ func ScanDirectory(root string) ([]ScannedFile, error) {
 		}
 
 		ext := strings.ToLower(filepath.Ext(path))
-		relPath, _ := filepath.Rel(root, path)
+		relPath, err := filepath.Rel(root, path)
+		if err != nil {
+			return fmt.Errorf("resolve relative path of %q: %w", path, err)
+		}
 
 		if RomExtensions[ext] {
 			files = append(files, ScannedFile{
@@ -52,19 +66,24 @@ func ScanDirectory(root string) ([]ScannedFile, error) {
 				Filename:     info.Name(),
 			})
 		} else if ArchiveExtensions[ext] {
-			// Explorar dentro del archivo comprimido
+			// Explore the contents of the compressed archive
 			archived, err := listArchiveContents(path, relPath)
-			if err == nil {
-				if isValidArchiveCollection(archived) {
-					files = append(files, archived...)
-				}
+			if err != nil {
+				archiveErrs = append(archiveErrs, fmt.Errorf("cannot list archive %q: %w", relPath, err))
+				return nil
+			}
+			if isValidArchiveCollection(archived) {
+				files = append(files, archived...)
 			}
 		}
 
 		return nil
 	})
+	if err != nil {
+		return files, err
+	}
 
-	return files, err
+	return files, errors.Join(archiveErrs...)
 }
 
 // isValidArchiveCollection aplica heurística para determinar si los archivos dentro

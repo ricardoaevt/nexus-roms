@@ -1,6 +1,7 @@
 package db
 
 import (
+	"fmt"
 	"romsRename/internal/crypto"
 )
 
@@ -16,8 +17,11 @@ type APICredentials struct {
 }
 
 func (db *DB) SaveCredentials(creds APICredentials) error {
-	key, _ := crypto.GetKey()
-	
+	key, err := crypto.GetKey()
+	if err != nil {
+		return fmt.Errorf("get crypto key: %w", err)
+	}
+
 	encPass := ""
 	if creds.Password != "" {
 		var err error
@@ -41,21 +45,21 @@ func (db *DB) SaveCredentials(creds APICredentials) error {
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(provider) DO UPDATE SET
 			username=excluded.username,
-			password=excluded.password,
-			api_key=excluded.api_key,
+			password=CASE WHEN excluded.password='' THEN api_credentials.password ELSE excluded.password END,
+			api_key=CASE WHEN excluded.api_key='' THEN api_credentials.api_key ELSE excluded.api_key END,
 			base_url=excluded.base_url,
 			is_active=excluded.is_active,
 			search_by_hash=excluded.search_by_hash,
 			search_by_name=excluded.search_by_name
 	`
-	_, err := db.Conn.Exec(query, 
-		creds.Provider, 
-		creds.Username, 
-		encPass, 
-		encKey, 
-		creds.BaseURL, 
-		creds.IsActive, 
-		creds.SearchByHash, 
+	_, err = db.Conn.Exec(query,
+		creds.Provider,
+		creds.Username,
+		encPass,
+		encKey,
+		creds.BaseURL,
+		creds.IsActive,
+		creds.SearchByHash,
 		creds.SearchByName,
 	)
 	return err
@@ -72,12 +76,23 @@ func (db *DB) GetCredentials(provider string) (*APICredentials, error) {
 		return nil, err
 	}
 
-	key, _ := crypto.GetKey()
+	key, err := crypto.GetKey()
+	if err != nil {
+		return nil, fmt.Errorf("get crypto key: %w", err)
+	}
 	if encPass != "" {
-		creds.Password, _ = crypto.Decrypt(encPass, key)
+		password, err := crypto.Decrypt(encPass, key)
+		if err != nil {
+			return nil, fmt.Errorf("decrypt password of provider %q: %w", provider, err)
+		}
+		creds.Password = password
 	}
 	if encKey != "" {
-		creds.APIKey, _ = crypto.Decrypt(encKey, key)
+		apiKey, err := crypto.Decrypt(encKey, key)
+		if err != nil {
+			return nil, fmt.Errorf("decrypt api key of provider %q: %w", provider, err)
+		}
+		creds.APIKey = apiKey
 	}
 
 	return &creds, nil

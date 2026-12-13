@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"romsRename/internal/db"
@@ -213,56 +214,46 @@ func (s *ScreenScraperClient) doRequest(ctx context.Context, params url.Values) 
 	}
 
 	fullURL := fmt.Sprintf("%s?%s", baseURL, params.Encode())
-	var err error
 
-	// API Tracking
-	period := time.Now().Format("2006-01")
-	cfgKey := "api_tracker_screenscraper"
-	cfgValue := s.database.GetConfig(cfgKey, "{}")
-	var trackerData struct {
-		Period string `json:"Period"`
-		Count  int    `json:"Count"`
-	}
-	_ = json.Unmarshal([]byte(cfgValue), &trackerData)
-
-	if trackerData.Period != period {
-		trackerData.Period = period
-		trackerData.Count = 1
-	} else {
-		trackerData.Count++
-	}
-	newData, _ := json.Marshal(trackerData)
-	err = s.database.SaveConfig(cfgKey, string(newData))
-	if err != nil {
-		fmt.Printf("[DEBUG] Error saving API tracker: %v\n", err)
-	} else {
-		fmt.Printf("[DEBUG] API Tracker updated for %s: count is now %d\n", cfgKey, trackerData.Count)
+	// The monthly quota of the provider is consumed before the request: a
+	// provider that reached its limit is not called again.
+	if _, err := consumeQuota(s.database, providerScreenscraper); err != nil {
+		return nil, fmt.Errorf("%s quota: %w", s.Name(), err)
 	}
 
-	fmt.Printf("[DEBUG] Making API request to: %s\n", fullURL)
+	// The URL carries the credentials, so it is never printed as it is.
+	slog.Info("the provider request is sent", "provider", s.Name(), "url", maskSecrets(fullURL))
 
 	req, err := http.NewRequestWithContext(ctx, "GET", fullURL, nil)
 	if err != nil {
-		return nil, err
+		return nil, sanitizeError(err)
 	}
 
 	resp, err := s.http.Do(req)
 	if err != nil {
-		return nil, err
+		// The transport error embeds the request URL: the credentials are
+		// masked before the error is reported.
+		return nil, sanitizeError(err)
 	}
 	defer resp.Body.Close()
 
-	if resp.StatusCode == http.StatusNotFound {
+	switch resp.StatusCode {
+	case http.StatusOK:
+		// The answer is processed below.
+	case http.StatusNotFound:
+		// The game is unknown to the provider: it is not a failure, the
+		// caller falls back to the search by name.
 		return nil, nil
-	}
-	if resp.StatusCode == http.StatusForbidden {
-		return nil, fmt.Errorf("acceso denegado (403): verifica tus credenciales o límites de cuota")
-	}
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("error de API: %s", resp.Status)
+	default:
+		// The status of the answer is translated into a classified error: an
+		// authentication, permission or quota rejection must not be retried.
+		return nil, &HTTPError{Status: resp.StatusCode, StatusText: resp.Status}
 	}
 
-	body, _ := io.ReadAll(resp.Body)
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, fmt.Errorf("read API response: %w", err)
+	}
 	if len(body) > 0 && body[0] == '<' {
 		return nil, fmt.Errorf("la API devolvió HTML en lugar de JSON. Servicio caído o bloqueado")
 	}
