@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "chosen": "11-command-bar-focus-palette.html",
+  "handoffs": {
+    "11-command-bar-focus-palette.html": {
+      "status": "sent",
+      "queued": false,
+      "sentAt": "2026-12-13T14:19:05.423Z",
+      "startedAt": null,
+      "implementedAt": null,
+      "feature": "odd/tasks/redesign-interface-directions.md"
+    }
+  }
+}

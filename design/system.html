@@ -5,252 +5,1291 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Nexus ROMs — design system</title>
 <style>
+  /* Every colour, radius and easing curve below is the token block of
+     frontend/src/style.css, read as it is today. The board uses the system
+     font stacks only: artboards cannot load the remote fonts. */
   :root {
-    --bg-deep: #020617;
-    --bg-surface: #0f172a;
-    --primary: #5eead4;
-    --primary-glow: rgba(94, 234, 212, 0.4);
-    --secondary: #8b5cf6;
-    --secondary-glow: rgba(139, 92, 246, 0.3);
-    --accent: #f472b6;
-    --text-primary: #f8fafc;
-    --text-secondary: #94a3b8;
-    --text-muted: #64748b;
-    --success: #2dd4bf;
-    --error: #fb7185;
-    --warning: #fbbf24;
-    --glass-bg: rgba(15, 23, 42, 0.65);
-    --glass-border: rgba(255, 255, 255, 0.08);
-    --glass-border-light: rgba(94, 234, 212, 0.2);
-    --inner-glow: inset 0 1px 1px 0 rgba(255, 255, 255, 0.05);
-    --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
-    --ease-spring: cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    --bg-app: #0c1013;
+    --bg-card: #141a1f;
+    --bg-sunken: #0f1418;
+    --bg-chip: #1b2229;
+    --hairline: #2b3540;
+    --control-border: #5a6874;
+    --control-border-hover: #6f7d8b;
+    --text: #eef2f5;
+    --text-2: #a8b3bd;
+    --text-3: #8492a0;
+    --accent: #5eead4;
+    --accent-2: #2dd4bf;
+    --accent-soft: rgba(94, 234, 212, 0.12);
+    --ok: #2dd4bf;
+    --warn: #fbbf24;
+    --err: #fb7185;
+    --radius: 16px;
+    --radius-sm: 10px;
+    --ease: cubic-bezier(0.4, 0, 0.2, 1);
+    --focus: #7fe3ff;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
   }
+
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
     width: 1440px;
-    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    background: var(--bg-deep);
-    background-image:
-      radial-gradient(circle at 0% 0%, rgba(94, 234, 212, 0.05) 0%, transparent 40%),
-      radial-gradient(circle at 100% 100%, rgba(139, 92, 246, 0.08) 0%, transparent 40%);
-    color: var(--text-primary);
+    font-family: var(--sans);
+    background: var(--bg-app);
+    color: var(--text);
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
-    padding: 40px;
+    -moz-osx-font-smoothing: grayscale;
+    padding: 36px 0 48px;
   }
-  :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 4px; }
-  header { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 8px; }
-  h1 { font-size: 1.75rem; font-weight: 700; letter-spacing: -0.02em; }
-  .subtitle { color: var(--text-secondary); font-size: 0.9rem; }
-  .meta { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.7rem; color: var(--text-muted); }
+  button { font-family: inherit; cursor: pointer; }
+  input, select, textarea { font-family: inherit; }
+  .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+
+  /* The focus ring is a colour of its own: it is never a state. */
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 4px rgba(12, 16, 19, 0.9);
+  }
+
+  /* ------------------------------------------------------------- the board */
+  .board-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 24px;
+    padding: 0 40px 20px;
+  }
+  .board-head h1 {
+    font-size: 1.6rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  .board-head .sub { color: var(--text-2); font-size: 0.84rem; }
+  .board-head .sub code { font-family: var(--mono); font-size: 0.78rem; color: var(--accent); }
+  .board-head .meta { font-family: var(--mono); font-size: 0.7rem; color: var(--text-3); text-align: right; }
+
+  .board-nav {
+    display: flex;
+    gap: 4px;
+    padding: 0 40px 20px;
+    border-bottom: 1px solid var(--hairline);
+  }
+  .board-nav a {
+    color: var(--text-3);
+    font-size: 0.74rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-decoration: none;
+    padding: 6px 10px;
+    border-radius: var(--radius-sm);
+    transition: background 0.18s var(--ease), color 0.18s var(--ease);
+  }
+  .board-nav a:hover { background: var(--bg-chip); color: var(--text); }
+
+  main { padding: 0 40px; }
+  section { padding-top: 32px; }
   h2 {
-    font-size: 0.8rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
-    color: var(--primary); margin: 40px 0 16px; display: flex; align-items: center; gap: 10px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
   }
-  h2::before { content: ""; width: 4px; height: 14px; background: var(--primary); border-radius: 4px; }
-  .grid { display: grid; gap: 16px; }
-  .g4 { grid-template-columns: repeat(4, 1fr); }
+  h2::before { content: ""; width: 4px; height: 14px; background: var(--accent); border-radius: 4px; }
+  h3 {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-3);
+    margin-bottom: 12px;
+  }
+  .hint { color: var(--text-3); font-size: 0.74rem; line-height: 1.5; }
+  .hint code { font-family: var(--mono); color: var(--text-2); }
+
+  .grid { display: grid; gap: 14px; }
+  .g2 { grid-template-columns: repeat(2, 1fr); }
   .g3 { grid-template-columns: repeat(3, 1fr); }
+  .g4 { grid-template-columns: repeat(4, 1fr); }
+  .g5 { grid-template-columns: repeat(5, 1fr); }
+
   .panel {
-    background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: 16px;
-    padding: 20px; box-shadow: var(--inner-glow);
+    background: var(--bg-card);
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
   }
-  .swatch { display: flex; flex-direction: column; gap: 10px; }
-  .chip { height: 64px; border-radius: 10px; border: 1px solid var(--glass-border); }
+  .panel.flat { background: var(--bg-sunken); }
+
+  /* ------------------------------------------------------------- swatches */
+  .swatch { gap: 10px; }
+  .swatch .chip {
+    height: 56px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--hairline);
+    background: var(--bg-app);
+    padding: 0;
+    overflow: hidden;
+  }
+  .swatch .chip > span { display: block; width: 100%; height: 100%; }
   .swatch dl { display: flex; flex-direction: column; gap: 2px; }
-  .swatch dt { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.7rem; color: var(--text-primary); }
-  .swatch dd { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.65rem; color: var(--text-secondary); }
-  .type-row { display: flex; align-items: baseline; gap: 20px; padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.05); }
+  .swatch dt { font-family: var(--mono); font-size: 0.72rem; color: var(--text); }
+  .swatch dd { font-family: var(--mono); font-size: 0.68rem; color: var(--text-2); }
+  .swatch .usage { font-size: 0.7rem; color: var(--text-3); line-height: 1.4; }
+
+  /* --------------------------------------------------------- type scale */
+  .type-row {
+    display: grid;
+    grid-template-columns: 260px 1fr;
+    gap: 20px;
+    align-items: baseline;
+    padding: 9px 0;
+    border-bottom: 1px solid var(--hairline);
+  }
   .type-row:last-child { border-bottom: none; }
-  .type-meta { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.65rem; color: var(--text-muted); width: 210px; flex: none; }
-  .scale-demo { color: var(--text-primary); }
-  .space-bar { background: linear-gradient(90deg, var(--primary) 0%, var(--secondary) 100%); height: 16px; border-radius: 4px; }
-  .radius-demo { height: 56px; background: rgba(94,234,212,0.12); border: 1px solid var(--glass-border-light); }
-  .shadow-demo { height: 56px; background: var(--bg-surface); border-radius: 12px; }
-  table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
-  th { text-align: left; padding: 10px 12px; background: rgba(255,255,255,0.03); color: var(--text-secondary); font-size: 0.7rem; letter-spacing: 0.08em; text-transform: uppercase; border-bottom: 1px solid var(--glass-border); }
-  td { padding: 10px 12px; border-bottom: 1px solid rgba(255,255,255,0.04); vertical-align: middle; }
-  tbody tr:last-child td { border-bottom: none; }
-  td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.72rem; color: var(--text-secondary); }
+  .type-meta { font-family: var(--mono); font-size: 0.68rem; color: var(--text-3); }
+  .type-demo { color: var(--text); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* ------------------------------------------------------------- spacing */
+  .space-cell { display: flex; flex-direction: column; gap: 8px; }
+  .space-bar { height: 14px; background: var(--accent-2); border-radius: 2px; }
+  .space-cell .caption { font-family: var(--mono); font-size: 0.68rem; color: var(--text-2); }
+  .space-cell .where { font-size: 0.68rem; color: var(--text-3); }
+
+  /* -------------------------------------------------------------- radius */
+  .radius-demo {
+    height: 56px;
+    background: var(--accent-soft);
+    border: 1px solid var(--accent);
+  }
+  .radius-cell { display: flex; flex-direction: column; gap: 8px; }
+  .radius-cell .caption { font-family: var(--mono); font-size: 0.68rem; color: var(--text-2); }
+  .radius-cell .where { font-size: 0.68rem; color: var(--text-3); }
+
+  /* ------------------------------------------------------------- shadows */
+  .shadow-stage {
+    height: 76px;
+    display: grid;
+    place-items: center;
+    background: var(--bg-app);
+    border-radius: var(--radius-sm);
+  }
+  .shadow-box {
+    width: 160px;
+    height: 40px;
+    border-radius: var(--radius-sm);
+    background: var(--bg-card);
+    border: 1px solid var(--hairline);
+    display: grid;
+    place-items: center;
+    font-size: 0.72rem;
+    color: var(--text-2);
+  }
+  .shadow-box.modal { box-shadow: 0 30px 60px -30px rgba(0, 0, 0, 0.9); }
+  .shadow-box.focus { border-color: var(--focus); outline: 2px solid var(--focus); outline-offset: 2px; box-shadow: 0 0 0 4px rgba(12, 16, 19, 0.9); }
+
+  /* -------------------------------------------------------------- motion */
+  .motion-card { display: flex; flex-direction: column; gap: 10px; }
+  .motion-card .value { font-family: var(--mono); font-size: 0.76rem; color: var(--text); }
+  .motion-card .where { font-size: 0.7rem; color: var(--text-3); }
+  .ease-curve { width: 100%; height: 72px; background: var(--bg-sunken); border: 1px solid var(--hairline); border-radius: var(--radius-sm); }
+  .pulse-demo { display: flex; align-items: center; gap: 10px; }
+  .pulse-demo .sq { width: 10px; height: 10px; border-radius: 1px; background: var(--accent); animation: pulse 2.4s var(--ease) infinite; }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.35; }
+  }
+
+  /* -------------------------------------------------------------- frames */
+  .frame {
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius);
+    background: var(--bg-app);
+    overflow: hidden;
+  }
+  .frame-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 14px;
+    background: var(--bg-sunken);
+    border-bottom: 1px solid var(--hairline);
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    color: var(--text-3);
+  }
+  .frame-body { padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+
+  /* ------------------------------------------------------------- topbar */
+  .topbar {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    height: 56px;
+    padding: 0 16px;
+    border-bottom: 1px solid var(--hairline);
+    background: var(--bg-card);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; flex: none; }
+  .brand-mark {
+    width: 30px; height: 30px; flex: none; display: grid; place-items: center;
+    border: 1px solid rgba(94, 234, 212, 0.35);
+    border-radius: 9px; background: var(--accent-soft); color: var(--accent);
+  }
+  .brand-text { display: flex; flex-direction: column; line-height: 1.15; }
+  .brand-name { font-size: 0.98rem; font-weight: 700; letter-spacing: -0.01em; }
+  .brand-sub { font-size: 0.66rem; letter-spacing: 0.11em; font-weight: 700; color: var(--accent); }
+
+  .primary { display: flex; align-items: center; gap: 2px; flex: none; }
+  .navbtn {
+    background: transparent; border: 0; border-bottom: 2px solid transparent;
+    color: var(--text-3); font-size: 0.78rem; font-weight: 600; letter-spacing: 0.02em;
+    padding: 6px 9px; transition: color 0.18s var(--ease), border-color 0.18s var(--ease);
+  }
+  .navbtn:hover { color: var(--text); }
+  .navbtn[aria-current="page"] { color: var(--text); border-bottom-color: var(--accent); }
+
+  .cmdwrap { position: relative; flex: 1 1 320px; min-width: 240px; }
+  .command {
+    display: flex; align-items: center; gap: 8px;
+    height: 34px; padding: 0 8px 0 10px;
+    border: 1px solid var(--control-border); border-radius: var(--radius-sm);
+    background: var(--bg-sunken); transition: border-color 0.18s var(--ease);
+  }
+  .command:hover { border-color: var(--control-border-hover); }
+  .command:focus-within { border-color: var(--focus); }
+  .cmd-ico { color: var(--text-3); flex: none; }
+  .cmd-input {
+    flex: 1; min-width: 0; background: transparent; border: 0; outline: 0;
+    color: var(--text); font-size: 0.84rem;
+  }
+  .cmd-input::placeholder { color: var(--text-3); }
+  .kbd {
+    flex: none; font-family: var(--mono); font-size: 0.68rem; line-height: 1;
+    padding: 4px 6px; border: 1px solid var(--control-border); border-radius: 5px;
+    background: var(--bg-sunken); color: var(--text-2);
+  }
+
+  .status {
+    display: flex; align-items: center; gap: 9px; flex: none;
+    padding: 0 10px; height: 30px; border: 1px solid var(--hairline);
+    border-radius: var(--radius-sm); background: var(--bg-sunken);
+  }
+  .run { display: inline-flex; align-items: center; gap: 6px; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; color: var(--accent); }
+  .run.is-idle { color: var(--text-3); }
+  .run.is-warn { color: var(--warn); }
+  .run.is-ok { color: var(--ok); }
+  .run.is-err { color: var(--err); }
+  .run .sq { width: 8px; height: 8px; border-radius: 1px; background: currentColor; flex: none; }
+  .run.is-live .sq { animation: pulse 2.4s var(--ease) infinite; }
+  .stat { font-size: 0.72rem; color: var(--text-2); }
+
+  .quota { display: flex; align-items: center; gap: 12px; flex: none; }
+  .q-item { display: inline-flex; align-items: center; gap: 6px; }
+  .q-name { font-size: 0.7rem; color: var(--text-3); }
+  .q-val { font-size: 0.72rem; color: var(--text-2); }
+  .q-bar { display: inline-block; width: 40px; height: 4px; border-radius: 2px; background: rgba(168, 179, 189, 0.24); overflow: hidden; }
+  .q-bar > span { display: block; height: 100%; background: var(--accent-2); }
+  .q-bar > span.warn { background: var(--warn); }
+
+  /* ---------------------------------------------------------- command strip */
+  .cmdstrip {
+    display: flex; align-items: center; gap: 14px;
+    padding: 10px 16px; border-bottom: 1px solid var(--hairline); background: var(--bg-card);
+  }
+  .field-label { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); flex: none; }
+  .folderwrap { display: flex; align-items: center; gap: 8px; flex: 1 1 auto; min-width: 0; }
+  .folder {
+    flex: 1; min-width: 0; height: 34px; padding: 0 10px;
+    background: var(--bg-sunken); border: 1px solid var(--control-border);
+    border-radius: var(--radius-sm); color: var(--text-2);
+    font-family: var(--mono); font-size: 0.76rem; text-overflow: ellipsis;
+  }
+  .folder::placeholder { color: var(--text-3); font-family: var(--sans); }
+  .engine { display: flex; align-items: center; gap: 8px; flex: none; }
+
+  /* ------------------------------------------------------------- metrics */
+  .metrics {
+    display: flex; align-items: center; gap: 18px;
+    padding: 9px 16px; border-bottom: 1px solid var(--hairline); background: var(--bg-sunken);
+  }
+  .metric { display: flex; align-items: baseline; gap: 7px; font-size: 0.72rem; color: var(--text-3); }
+  .metric strong { font-family: var(--mono); font-size: 0.82rem; color: var(--text); }
+  .metric .sep { color: var(--hairline); }
+  .metric-track { flex: 1; height: 4px; border-radius: 9999px; background: rgba(168, 179, 189, 0.24); overflow: hidden; min-width: 80px; }
+  .metric-track > span { display: block; height: 100%; background: var(--accent-2); border-radius: 9999px; transition: width 0.3s var(--ease); }
+
+  /* ------------------------------------------------------------ filterbar */
+  .filterbar {
+    display: flex; align-items: center; gap: 14px;
+    padding: 8px 16px; border-bottom: 1px solid var(--hairline); background: var(--bg-card);
+  }
+  .filters { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    height: 26px; padding: 0 9px;
+    border: 1px solid var(--control-border); border-radius: var(--radius-sm);
+    background: var(--bg-sunken); font-size: 0.74rem; color: var(--text-2); white-space: nowrap;
+    transition: background 0.18s var(--ease), border-color 0.18s var(--ease), color 0.18s var(--ease);
+  }
+  .chip:hover { border-color: var(--control-border-hover); background: var(--bg-chip); color: var(--text); }
+  .chip[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--text); font-weight: 700; }
+  .chip[aria-pressed="true"] .chip-val { color: var(--accent); }
+  .chip-key { color: var(--text-3); }
+  .chip[aria-pressed="true"] .chip-key { color: var(--text-2); }
+  .chip-val { color: var(--text); font-family: var(--mono); font-size: 0.72rem; }
+  .counts { display: flex; align-items: center; gap: 8px; font-size: 0.74rem; color: var(--text-3); }
+  .counts .strong { color: var(--text); }
+  .counts .sep { color: var(--hairline); }
+  .sortwrap { display: flex; align-items: center; gap: 8px; margin-left: auto; flex: none; }
+  .sortlabel { font-size: 0.74rem; color: var(--text-3); }
+  .sort { height: 28px; padding: 0 6px; font-size: 0.76rem; color: var(--text); background: var(--bg-sunken); border: 1px solid var(--control-border); border-radius: var(--radius-sm); }
+
+  /* --------------------------------------------------------------- table */
+  .results { width: 100%; min-width: 1000px; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
+  .results caption { text-align: left; padding: 10px 16px 0; font-size: 0.72rem; color: var(--text-3); }
+  .results thead th {
+    height: 28px; padding: 0 10px; text-align: left; background: var(--bg-sunken);
+    border-bottom: 1px solid var(--hairline); font-size: 0.7rem; font-weight: 700;
+    letter-spacing: 0.07em; text-transform: uppercase; color: var(--text-3); white-space: nowrap;
+  }
+  .results tbody td {
+    height: 32px; padding: 0 10px; vertical-align: middle;
+    border-bottom: 1px solid var(--hairline); font-size: 0.78rem; color: var(--text-2);
+  }
+  .results tbody tr:hover td { background: var(--accent-soft); }
+  .results tbody tr.is-sel td { background: var(--accent-soft); }
+  .results tbody tr.is-sel .c-sel { border-left: 2px solid var(--accent); }
+  .results tbody tr.is-error td { background: rgba(251, 113, 133, 0.08); }
+  .results tbody tr.is-renamed td { background: rgba(45, 212, 191, 0.07); }
+  .c-sel { padding-left: 8px !important; border-left: 2px solid transparent; }
+  .c-orig .fn {
+    display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-family: var(--mono); font-size: 13px; color: var(--text-3);
+  }
+  .c-prop { padding-right: 16px !important; }
+  .pn {
+    width: 100%; height: 24px; padding: 0 6px;
+    background: var(--bg-sunken); border: 1px solid var(--hairline); border-radius: 6px;
+    color: var(--accent); font-family: var(--mono); font-size: 13px;
+  }
+  .pn:focus { border-color: var(--focus); }
+  .pn[readonly] { color: var(--text-2); border-style: dashed; cursor: not-allowed; }
+  .row-note { display: block; margin-top: 2px; font-size: 0.72rem; line-height: 1.25; color: var(--err); }
+  .c-year { text-align: right; font-family: var(--mono); font-size: 0.76rem; color: var(--text-2); }
+  .c-prov { font-size: 0.76rem; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .c-empty { color: var(--text-3); }
+  .conf { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+  .cbar { display: inline-block; width: 32px; height: 4px; border-radius: 2px; background: rgba(168, 179, 189, 0.24); overflow: hidden; }
+  .cbar > span { display: block; height: 100%; background: var(--accent); }
+  .cbar.warn > span { background: var(--warn); }
+  .num { font-size: 0.74rem; color: var(--text-2); }
+  .num.warn { color: var(--warn); }
+  .tag {
+    display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+    padding: 2px 8px; border: 1px solid transparent; border-radius: var(--radius-sm);
+    font-size: 0.72rem; font-weight: 600;
+  }
+  .tag-ok { color: var(--ok); background: var(--bg-sunken); border-color: rgba(45, 212, 191, 0.35); }
+  .tag-warn { color: var(--warn); background: var(--bg-sunken); border-color: rgba(251, 191, 36, 0.35); }
+  .tag-err { color: var(--err); background: var(--bg-sunken); border-color: rgba(251, 113, 133, 0.35); }
+  .tag .ico { font-size: 0.72rem; }
+  input[type="checkbox"] { width: 14px; height: 14px; accent-color: var(--accent); vertical-align: middle; }
+  .load-band td { height: 56px; padding: 0 16px; background: var(--bg-sunken); color: var(--text-3); }
+  .load-inner { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 0.74rem; }
+  .load-note { display: block; margin-top: 6px; font-size: 0.72rem; color: var(--text-3); }
+
+  /* ------------------------------------------------------------ bulk bar */
+  .bulkbar {
+    display: flex; align-items: center; gap: 16px;
+    height: 48px; padding: 0 16px; border-top: 1px solid var(--hairline); background: var(--bg-card);
+  }
+  .bulk-left { display: flex; align-items: center; gap: 10px; }
+  .sel { display: inline-flex; align-items: center; gap: 8px; font-size: 0.8rem; font-weight: 700; color: var(--text); white-space: nowrap; }
+  .sel .bar { width: 3px; height: 16px; border-radius: 1px; background: var(--accent); }
+  .sel .count { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .dest { font-size: 0.72rem; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 260px; }
+  .legend { display: flex; align-items: center; gap: 12px; margin-left: auto; list-style: none; }
+  .legend-label { font-size: 0.68rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-3); }
+  .legend li { display: inline-flex; align-items: center; gap: 5px; font-size: 0.72rem; color: var(--text-3); }
+  .legend kbd {
+    font-family: var(--mono); font-size: 0.68rem; line-height: 1;
+    padding: 4px 5px; border: 1px solid var(--control-border); border-radius: 5px;
+    background: var(--bg-sunken); color: var(--text-2);
+  }
+
+  /* ------------------------------------------------------------- buttons */
   .btn {
-    display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: 12px;
-    font-weight: 700; font-size: 0.85rem; border: none; cursor: pointer; font-family: inherit;
-    transition: transform 0.3s var(--ease-spring), box-shadow 0.3s var(--ease-spring), background 0.3s var(--ease-standard);
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 7px 13px; border: 1px solid var(--control-border); border-radius: var(--radius-sm);
+    background: var(--bg-sunken); color: var(--text); font-size: 0.8rem; font-weight: 600; white-space: nowrap;
+    transition: background 0.18s var(--ease), border-color 0.18s var(--ease), color 0.18s var(--ease);
   }
-  .btn-primary { background: linear-gradient(135deg, var(--primary), #2dd4bf); color: var(--bg-deep); box-shadow: 0 8px 20px -6px var(--primary-glow); }
-  .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 12px 24px -6px var(--primary-glow); }
-  .btn-ghost { background: rgba(255,255,255,0.05); color: var(--text-primary); border: 1px solid var(--glass-border); }
-  .btn-danger { background: rgba(251,113,133,0.12); color: var(--error); border: 1px solid rgba(251,113,133,0.35); }
+  .btn:hover:not(:disabled) { border-color: var(--control-border-hover); background: var(--bg-chip); }
   .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--bg-app); font-weight: 700; }
+  .btn-primary:hover:not(:disabled) { background: var(--accent-2); border-color: var(--accent-2); color: var(--bg-app); }
+  .btn-quiet { background: transparent; border-color: var(--hairline); color: var(--text-2); }
+  .btn-quiet:hover:not(:disabled) { color: var(--text); border-color: var(--control-border-hover); }
+  .btn-warn { color: var(--warn); border-color: rgba(251, 191, 36, 0.5); background: transparent; }
+  .btn-warn:hover:not(:disabled) { border-color: var(--warn); background: rgba(251, 191, 36, 0.08); }
+  .btn-err { color: var(--err); border-color: rgba(251, 113, 133, 0.5); background: transparent; }
+  .btn-err:hover:not(:disabled) { border-color: var(--err); background: rgba(251, 113, 133, 0.08); }
+  .btn-small { padding: 5px 10px; font-size: 0.74rem; }
+
+  /* -------------------------------------------------------------- inputs */
   .field { display: flex; flex-direction: column; gap: 6px; }
-  .field label { font-size: 0.75rem; font-weight: 600; color: var(--text-secondary); }
+  .field-label { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); }
+  .field-hint { font-size: 0.72rem; line-height: 1.6; color: var(--text-3); }
+  .field-hint .tok { color: var(--accent); font-family: var(--mono); }
   input[type="text"], input[type="password"], input[type="number"] {
-    width: 100%; background: rgba(0,0,0,0.3); border: 1px solid var(--glass-border); border-radius: 12px;
-    padding: 10px 12px; color: #fff; font-family: inherit; font-size: 0.85rem;
+    width: 100%; padding: 9px 11px;
+    background: var(--bg-sunken); border: 1px solid var(--control-border);
+    border-radius: var(--radius-sm); color: var(--text); font-size: 0.84rem;
+    transition: border-color 0.18s var(--ease);
   }
-  input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(94,234,212,0.18); }
-  .badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 9999px; font-size: 0.7rem; font-weight: 600; border: 1px solid transparent; }
-  .badge-ok { color: var(--success); background: rgba(45,212,191,0.12); border-color: rgba(45,212,191,0.3); }
-  .badge-err { color: var(--error); background: rgba(251,113,133,0.12); border-color: rgba(251,113,133,0.3); }
-  .badge-warn { color: var(--warning); background: rgba(251,191,36,0.12); border-color: rgba(251,191,36,0.3); }
-  .badge-info { color: var(--primary); background: rgba(94,234,212,0.12); border-color: var(--glass-border-light); }
-  .progress { height: 8px; background: rgba(0,0,0,0.5); border-radius: 9999px; overflow: hidden; border: 1px solid var(--glass-border); }
-  .progress > span { display: block; height: 100%; width: 67%; border-radius: 9999px; background: linear-gradient(90deg, var(--primary), var(--secondary)); }
-  .caption { color: var(--text-muted); font-size: 0.7rem; }
-  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  input[type="text"]::placeholder, input[type="password"]::placeholder { color: var(--text-3); }
+  input[type="text"]:hover, input[type="password"]:hover, input[type="number"]:hover { border-color: var(--control-border-hover); }
+  input[type="text"]:focus, input[type="password"]:focus, input[type="number"]:focus { border-color: var(--accent); }
+  .switch { display: inline-flex; align-items: center; gap: 6px; font-size: 0.74rem; color: var(--text-2); }
+  .switches { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+
+  /* ---------------------------------------------------------- log drawer */
+  .logdrawer { border-top: 1px solid var(--hairline); background: var(--bg-sunken); }
+  .drawer-head { display: flex; align-items: center; gap: 12px; padding: 7px 16px; min-height: 34px; }
+  .drawer-toggle {
+    display: inline-flex; align-items: center; gap: 7px;
+    background: transparent; border: 0; padding: 2px 0;
+    font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--text-2);
+  }
+  .drawer-toggle:hover { color: var(--text); }
+  .drawer-toggle .caret { transition: transform 0.18s var(--ease); display: inline-block; }
+  .drawer-toggle[aria-expanded="true"] .caret { transform: rotate(90deg); }
+  .drawer-toggle .count { font-family: var(--mono); color: var(--text-3); }
+  .drawer-preview { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; font-size: 0.72rem; color: var(--text-3); }
+  .drawer-preview .log-item { border-bottom: 0; padding: 0; }
+  .logstream { max-height: 180px; overflow-y: auto; padding: 4px 16px 12px; border-top: 1px solid var(--hairline); }
+  .log-item {
+    display: grid; grid-template-columns: 84px 1fr; gap: 12px; padding: 4px 0;
+    border-bottom: 1px solid var(--hairline); font-family: var(--mono); font-size: 0.74rem;
+  }
+  .log-time { color: var(--text-3); }
+  .log-msg-error { color: var(--err); }
+  .log-msg-success { color: var(--ok); }
+  .log-msg-warning { color: var(--warn); }
+  .log-msg-info { color: var(--text-2); }
+  .log-kind {
+    display: inline-flex; align-items: center; gap: 5px; margin-right: 6px;
+    font-family: var(--sans); font-size: 0.68rem; font-weight: 700;
+    letter-spacing: 0.06em; text-transform: uppercase;
+  }
+  .log-kind-error { color: var(--err); }
+  .log-kind-success { color: var(--ok); }
+  .log-kind-warning { color: var(--warn); }
+  .log-kind-info { color: var(--text-3); }
+
+  /* --------------------------------------------------------------- gaps */
+  aside { margin: 36px 40px 0; }
+  aside .panel { gap: 10px; }
+  aside ol { padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+  aside li { font-size: 0.76rem; color: var(--text-2); line-height: 1.5; }
+  aside li code { font-family: var(--mono); font-size: 0.72rem; color: var(--text); }
+
+  footer {
+    margin: 36px 40px 0; padding-top: 16px; border-top: 1px solid var(--hairline);
+    display: flex; justify-content: space-between; gap: 16px;
+    font-family: var(--mono); font-size: 0.68rem; color: var(--text-3);
+  }
+
   @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+    *, *::before, *::after {
+      animation: none !important;
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition: none !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 </style>
 </head>
 <body>
-<header>
+
+<header class="board-head">
   <div>
     <h1>Nexus ROMs — design system</h1>
-    <p class="subtitle">Tokens read from <code>frontend/src/style.css</code>. Every artboard in <code>design/interface-directions/</code> follows this board unless it declares a deliberate palette change.</p>
+    <p class="sub">Every token, size and rule below was read from <code>frontend/src/style.css</code> as it is today. The artboards in <code>design/interface-directions/</code> follow this board unless they declare a deliberate palette change.</p>
   </div>
-  <p class="meta">system board · 1440 × auto</p>
+  <p class="meta">system board · 1440 × auto<br>source: frontend/src/style.css</p>
 </header>
 
+<nav class="board-nav" aria-label="Sections of this board">
+  <a href="#colors">Colors</a>
+  <a href="#typography">Typography</a>
+  <a href="#spacing">Spacing</a>
+  <a href="#radius">Radius</a>
+  <a href="#shadows">Shadows</a>
+  <a href="#motion">Motion</a>
+  <a href="#components">Components</a>
+  <a href="#gaps">Known gaps</a>
+</nav>
+
 <main>
-  <h2>Colors</h2>
-  <div class="grid g4">
-    <div class="panel swatch">
-      <div class="chip" style="background:#020617"></div>
-      <dl><dt>--bg-deep</dt><dd>#020617</dd></dl>
-    </div>
-    <div class="panel swatch">
-      <div class="chip" style="background:#0f172a"></div>
-      <dl><dt>--bg-surface</dt><dd>#0f172a</dd></dl>
-    </div>
-    <div class="panel swatch">
-      <div class="chip" style="background:#5eead4"></div>
-      <dl><dt>--primary</dt><dd>#5eead4</dd></dl>
-    </div>
-    <div class="panel swatch">
-      <div class="chip" style="background:#8b5cf6"></div>
-      <dl><dt>--secondary</dt><dd>#8b5cf6</dd></dl>
-    </div>
-    <div class="panel swatch">
-      <div class="chip" style="background:#f472b6"></div>
-      <dl><dt>--accent</dt><dd>#f472b6</dd></dl>
-    </div>
-    <div class="panel swatch">
-      <div class="chip" style="background:#f8fafc"></div>
-      <dl><dt>--text-primary</dt><dd>#f8fafc</dd></dl>
-    </div>
-    <div class="panel swatch">
-      <div class="chip" style="background:#94a3b8"></div>
-      <dl><dt>--text-secondary</dt><dd>#94a3b8</dd></dl>
-    </div>
-    <div class="panel swatch">
-      <div class="chip" style="background:#475569"></div>
-      <dl><dt>--text-muted</dt><dd>#475569</dd></dl>
-    </div>
-    <div class="panel swatch">
-      <div class="chip" style="background:#2dd4bf"></div>
-      <dl><dt>--success</dt><dd>#2dd4bf</dd></dl>
-    </div>
-    <div class="panel swatch">
-      <div class="chip" style="background:#fb7185"></div>
-      <dl><dt>--error</dt><dd>#fb7185</dd></dl>
-    </div>
-    <div class="panel swatch">
-      <div class="chip" style="background:#fbbf24"></div>
-      <dl><dt>--warning</dt><dd>#fbbf24</dd></dl>
-    </div>
-    <div class="panel swatch">
-      <div class="chip" style="background:linear-gradient(135deg,#5eead4,#8b5cf6)"></div>
-      <dl><dt>--primary → --secondary</dt><dd>progress fill</dd></dl>
-    </div>
-  </div>
 
-  <h2>Typography</h2>
-  <div class="panel">
-    <div class="type-row"><span class="type-meta">1.75rem · 700 · page title</span><span class="scale-demo" style="font-size:1.75rem;font-weight:700;letter-spacing:-0.02em">Engine configuration</span></div>
-    <div class="type-row"><span class="type-meta">1.5rem · 700 · stat value</span><span class="scale-demo" style="font-size:1.5rem;font-weight:700">2,048</span></div>
-    <div class="type-row"><span class="type-meta">1.25rem · 700 · card title</span><span class="scale-demo" style="font-size:1.25rem;font-weight:700">Live identification</span></div>
-    <div class="type-row"><span class="type-meta">0.9rem · 400 · body</span><span class="scale-demo" style="font-size:0.9rem">Fine-tune your scraping and renaming strategies.</span></div>
-    <div class="type-row"><span class="type-meta">0.85rem · 400 · table body</span><span class="scale-demo" style="font-size:0.85rem">Super Mario Bros. (World) (1985).nes</span></div>
-    <div class="type-row"><span class="type-meta">0.75rem · 600 · field label</span><span class="scale-demo" style="font-size:0.75rem;font-weight:600">Target directory</span></div>
-    <div class="type-row"><span class="type-meta">0.75rem · mono 500 · filename</span><span class="scale-demo" style="font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:0.75rem;font-weight:500">Super Mario Bros. (World) [!].nes</span></div>
-    <div class="type-row"><span class="type-meta">0.7rem · 600 · badge</span><span class="scale-demo" style="font-size:0.7rem;font-weight:600">9 MATCHES</span></div>
-  </div>
-
-  <h2>Spacing</h2>
-  <div class="grid g3">
-    <div class="panel"><div class="space-bar" style="width:4px"></div><p class="caption" style="margin-top:8px">--space-1 · 0.25rem</p></div>
-    <div class="panel"><div class="space-bar" style="width:8px"></div><p class="caption" style="margin-top:8px">--space-2 · 0.5rem</p></div>
-    <div class="panel"><div class="space-bar" style="width:12px"></div><p class="caption" style="margin-top:8px">--space-3 · 0.75rem</p></div>
-    <div class="panel"><div class="space-bar" style="width:16px"></div><p class="caption" style="margin-top:8px">--space-4 · 1rem</p></div>
-    <div class="panel"><div class="space-bar" style="width:20px"></div><p class="caption" style="margin-top:8px">--space-5 · 1.25rem</p></div>
-    <div class="panel"><div class="space-bar" style="width:24px"></div><p class="caption" style="margin-top:8px">--space-6 · 1.5rem</p></div>
-    <div class="panel"><div class="space-bar" style="width:32px"></div><p class="caption" style="margin-top:8px">--space-7 · 2rem</p></div>
-    <div class="panel"><div class="space-bar" style="width:40px"></div><p class="caption" style="margin-top:8px">--space-8 · 2.5rem</p></div>
-    <div class="panel"><div class="space-bar" style="width:48px"></div><p class="caption" style="margin-top:8px">--space-9 · 3rem</p></div>
-  </div>
-
-  <h2>Radius and shadows</h2>
-  <div class="grid g4">
-    <div class="panel"><div class="radius-demo" style="border-radius:10px"></div><p class="caption" style="margin-top:8px">--radius-sm · 10px</p></div>
-    <div class="panel"><div class="radius-demo" style="border-radius:12px"></div><p class="caption" style="margin-top:8px">--radius-md · 12px</p></div>
-    <div class="panel"><div class="radius-demo" style="border-radius:16px"></div><p class="caption" style="margin-top:8px">--radius-xl · 16px</p></div>
-    <div class="panel"><div class="radius-demo" style="border-radius:20px"></div><p class="caption" style="margin-top:8px">--radius-2xl · 20px</p></div>
-    <div class="panel"><div class="shadow-demo" style="box-shadow:0 8px 20px -6px var(--primary-glow)"></div><p class="caption" style="margin-top:8px">--shadow-primary</p></div>
-    <div class="panel"><div class="shadow-demo" style="box-shadow:0 20px 40px -20px rgba(0,0,0,0.5)"></div><p class="caption" style="margin-top:8px">--shadow-panel</p></div>
-    <div class="panel"><div class="shadow-demo" style="box-shadow:0 32px 100px rgba(0,0,0,0.85)"></div><p class="caption" style="margin-top:8px">--shadow-modal</p></div>
-    <div class="panel"><div class="shadow-demo" style="box-shadow:inset 0 1px 1px 0 rgba(255,255,255,0.05)"></div><p class="caption" style="margin-top:8px">--inner-glow</p></div>
-  </div>
-
-  <h2>Core components</h2>
-  <div class="grid g2">
-    <div class="panel">
-      <h3 style="font-size:0.8rem;letter-spacing:0.1em;text-transform:uppercase;color:var(--text-secondary);margin-bottom:14px">Buttons</h3>
-      <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">
-        <button class="btn btn-primary" type="button">Start engine</button>
-        <button class="btn btn-ghost" type="button">Pause</button>
-        <button class="btn btn-danger" type="button">Stop</button>
-        <button class="btn btn-primary" type="button" disabled>Start engine</button>
+  <!-- ============================================================ colors -->
+  <section id="colors" aria-labelledby="colors-title">
+    <h2 id="colors-title">Colors</h2>
+    <div class="grid g4">
+      <div class="panel swatch">
+        <div class="chip"><span style="background:#0c1013"></span></div>
+        <dl><dt>--bg-app</dt><dd>#0c1013</dd></dl>
+        <p class="usage">App shell background; the text colour of the primary button.</p>
       </div>
-      <p class="caption" style="margin-top:14px">Primary = gradient + deep text. Ghost = 5% white + hairline. Disabled = 45% opacity.</p>
-    </div>
-    <div class="panel">
-      <h3 style="font-size:0.8rem;letter-spacing:0.1em;text-transform:uppercase;color:var(--text-secondary);margin-bottom:14px">Fields</h3>
-      <div style="display:grid;gap:12px">
-        <div class="field"><label for="sys-dir">Target directory</label><input id="sys-dir" type="text" readonly value="/home/lenovomint/ROMs/Nintendo"></div>
-        <div class="field"><label for="sys-tpl">Naming template</label><input id="sys-tpl" type="text" value="{Name} ({Region})"></div>
+      <div class="panel swatch">
+        <div class="chip"><span style="background:#141a1f"></span></div>
+        <dl><dt>--bg-card</dt><dd>#141a1f</dd></dl>
+        <p class="usage">Topbar, command strip, filter row, bulk bar, settings footer, panels.</p>
+      </div>
+      <div class="panel swatch">
+        <div class="chip"><span style="background:#0f1418"></span></div>
+        <dl><dt>--bg-sunken</dt><dd>#0f1418</dd></dl>
+        <p class="usage">Wells: command field, status pill, metrics, table header, log drawer, tags.</p>
+      </div>
+      <div class="panel swatch">
+        <div class="chip"><span style="background:#1b2229"></span></div>
+        <dl><dt>--bg-chip</dt><dd>#1b2229</dd></dl>
+        <p class="usage">The hover fill of the chips and of the buttons.</p>
+      </div>
+
+      <div class="panel swatch">
+        <div class="chip"><span style="background:#2b3540"></span></div>
+        <dl><dt>--hairline</dt><dd>#2b3540</dd></dl>
+        <p class="usage">The 1px rules: bar separators, panel borders, table rules.</p>
+      </div>
+      <div class="panel swatch">
+        <div class="chip"><span style="background:#5a6874"></span></div>
+        <dl><dt>--control-border</dt><dd>#5a6874</dd></dl>
+        <p class="usage">The border of the inputs, the buttons, the chips and the selects.</p>
+      </div>
+      <div class="panel swatch">
+        <div class="chip"><span style="background:#6f7d8b"></span></div>
+        <dl><dt>--control-border-hover</dt><dd>#6f7d8b</dd></dl>
+        <p class="usage">The same borders on hover.</p>
+      </div>
+      <div class="panel swatch">
+        <div class="chip"><span style="background:#eef2f5"></span></div>
+        <dl><dt>--text</dt><dd>#eef2f5</dd></dl>
+        <p class="usage">Body and heading text.</p>
+      </div>
+
+      <div class="panel swatch">
+        <div class="chip"><span style="background:#a8b3bd"></span></div>
+        <dl><dt>--text-2</dt><dd>#a8b3bd</dd></dl>
+        <p class="usage">Labels, secondary metadata, the text of the table rows.</p>
+      </div>
+      <div class="panel swatch">
+        <div class="chip"><span style="background:#8492a0"></span></div>
+        <dl><dt>--text-3</dt><dd>#8492a0</dd></dl>
+        <p class="usage">Tertiary metadata: timestamps, placeholders, the original filename.</p>
+      </div>
+      <div class="panel swatch">
+        <div class="chip"><span style="background:#5eead4"></span></div>
+        <dl><dt>--accent</dt><dd>#5eead4</dd></dl>
+        <p class="usage">Primary action, active tab, live status, proposed name, checkbox tick.</p>
+      </div>
+      <div class="panel swatch">
+        <div class="chip"><span style="background:#2dd4bf"></span></div>
+        <dl><dt>--accent-2</dt><dd>#2dd4bf</dd></dl>
+        <p class="usage">The fill of the quota bars, the progress track and the modal track.</p>
+      </div>
+
+      <div class="panel swatch">
+        <div class="chip"><span style="background:rgba(94, 234, 212, 0.12)"></span></div>
+        <dl><dt>--accent-soft</dt><dd>rgba(94, 234, 212, 0.12)</dd></dl>
+        <p class="usage">Tinted surfaces: the brand mark, the pressed chip, the selected row.</p>
+      </div>
+      <div class="panel swatch">
+        <div class="chip"><span style="background:#2dd4bf"></span></div>
+        <dl><dt>--ok</dt><dd>#2dd4bf</dd></dl>
+        <p class="usage">The <em>Renamed</em> and <em>Ready</em> tags, the success log lines.</p>
+      </div>
+      <div class="panel swatch">
+        <div class="chip"><span style="background:#fbbf24"></span></div>
+        <dl><dt>--warn</dt><dd>#fbbf24</dd></dl>
+        <p class="usage">Paused status, over-quota bar, low confidence, the warning log lines.</p>
+      </div>
+      <div class="panel swatch">
+        <div class="chip"><span style="background:#fb7185"></span></div>
+        <dl><dt>--err</dt><dd>#fb7185</dd></dl>
+        <p class="usage">Failed status, the <em>Failed</em> tag, the per-row error note.</p>
+      </div>
+
+      <div class="panel swatch">
+        <div class="chip"><span style="background:#7fe3ff"></span></div>
+        <dl><dt>--focus</dt><dd>#7fe3ff</dd></dl>
+        <p class="usage">The focus ring only. It is never a state colour.</p>
+      </div>
+      <div class="panel swatch">
+        <div class="chip"><span style="background:#7fe3ff;opacity:.25"></span></div>
+        <dl><dt>--focus halo</dt><dd>rgba(12, 16, 19, 0.9)</dd></dl>
+        <p class="usage">The 4px halo that keeps the ring readable on every surface.</p>
       </div>
     </div>
-    <div class="panel">
-      <h3 style="font-size:0.8rem;letter-spacing:0.1em;text-transform:uppercase;color:var(--text-secondary);margin-bottom:14px">Status</h3>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px">
-        <span class="badge badge-ok">✓ Renamed</span>
-        <span class="badge badge-err">✕ Failed</span>
-        <span class="badge badge-warn">⚠ Conflict</span>
-        <span class="badge badge-info">Identified</span>
+    <p class="hint" style="margin-top:14px">
+      The surfaces are flat: there is no gradient, no glow and no backdrop blur in the stylesheet.
+      The depth comes from the four surface tokens and from the hairline alone.
+    </p>
+  </section>
+
+  <!-- ========================================================= typography -->
+  <section id="typography" aria-labelledby="typography-title">
+    <h2 id="typography-title">Typography</h2>
+    <div class="grid g2" style="margin-bottom:14px">
+      <div class="panel">
+        <h3>Families</h3>
+        <dl style="display:flex;flex-direction:column;gap:8px">
+          <div>
+            <dt style="font-family:var(--mono);font-size:0.74rem;color:var(--text)">'Outfit', sans-serif</dt>
+            <dd style="font-size:0.72rem;color:var(--text-3)">Interface text · weights 300 / 400 / 600 / 700</dd>
+          </div>
+          <div>
+            <dt style="font-family:var(--mono);font-size:0.74rem;color:var(--text)">'JetBrains Mono', monospace</dt>
+            <dd style="font-size:0.72rem;color:var(--text-3)">Filenames, counters, folder path, log stream · weights 400 / 500</dd>
+          </div>
+        </dl>
       </div>
-      <div class="progress" role="img" aria-label="67% complete"><span></span></div>
-      <p class="caption" style="margin-top:8px">Progress 67% — 8 of 2,048 files processed</p>
+      <div class="panel">
+        <h3>Rules</h3>
+        <ul style="padding-left:18px;display:flex;flex-direction:column;gap:6px">
+          <li style="font-size:0.74rem;color:var(--text-2)">Body line height <code class="mono" style="color:var(--accent)">1.5</code>.</li>
+          <li style="font-size:0.74rem;color:var(--text-2)">Mono text uses <code class="mono" style="color:var(--accent)">tabular-nums</code>.</li>
+          <li style="font-size:0.74rem;color:var(--text-2)">The filename and the proposed name are <code class="mono" style="color:var(--accent)">13px</code>: the floor of the columns that carry data. The chrome is smaller in pixels — the brand subtitle is <code class="mono" style="color:var(--accent)">0.66rem</code>.</li>
+          <li style="font-size:0.74rem;color:var(--text-2)">Uppercase labels: <code class="mono" style="color:var(--accent)">0.06em</code> to <code class="mono" style="color:var(--accent)">0.11em</code> of tracking.</li>
+        </ul>
+      </div>
     </div>
+
     <div class="panel">
-      <h3 style="font-size:0.8rem;letter-spacing:0.1em;text-transform:uppercase;color:var(--text-secondary);margin-bottom:14px">Result row</h3>
-      <table>
-        <thead><tr><th scope="col">Original</th><th scope="col">Proposed</th></tr></thead>
+      <div class="type-row">
+        <span class="type-meta">1.06rem · 700 · -0.01em · settings title</span>
+        <span class="type-demo" style="font-size:1.06rem;font-weight:700;letter-spacing:-0.01em">Engine configuration</span>
+      </div>
+      <div class="type-row">
+        <span class="type-meta">1.05rem · 700 · modal title</span>
+        <span class="type-demo" style="font-size:1.05rem;font-weight:700">Previous session incomplete</span>
+      </div>
+      <div class="type-row">
+        <span class="type-meta">0.98rem · 700 · -0.01em · brand name</span>
+        <span class="type-demo" style="font-size:0.98rem;font-weight:700;letter-spacing:-0.01em">Nexus ROMs</span>
+      </div>
+      <div class="type-row">
+        <span class="type-meta">0.92rem · 700 · panel title</span>
+        <span class="type-demo" style="font-size:0.92rem;font-weight:700">ScreenScraper.fr</span>
+      </div>
+      <div class="type-row">
+        <span class="type-meta">0.84rem · 400 · input and modal text</span>
+        <span class="type-demo" style="font-size:0.84rem">Fine-tune the scraping and the renaming strategy.</span>
+      </div>
+      <div class="type-row">
+        <span class="type-meta">0.82rem · 400 · settings intro</span>
+        <span class="type-demo" style="font-size:0.82rem;color:var(--text-2)">The credentials and the limits are stored with the engine.</span>
+      </div>
+      <div class="type-row">
+        <span class="type-meta">0.8rem · 600 · button</span>
+        <span class="type-demo"><button class="btn" type="button">Start engine</button></span>
+      </div>
+      <div class="type-row">
+        <span class="type-meta">0.8rem · 700 · selected counter</span>
+        <span class="type-demo" style="font-size:0.8rem;font-weight:700">12 selected</span>
+      </div>
+      <div class="type-row">
+        <span class="type-meta">0.78rem · 600 · navigation tab</span>
+        <span class="type-demo" style="font-size:0.78rem;font-weight:600;letter-spacing:0.02em;color:var(--text-3)">Scan · Results · Settings</span>
+      </div>
+      <div class="type-row">
+        <span class="type-meta">0.78rem · 400 · table body</span>
+        <span class="type-demo" style="font-size:0.78rem;color:var(--text-2)">Super Mario Bros. (World) (1985).nes</span>
+      </div>
+      <div class="type-row">
+        <span class="type-meta">0.7rem · 700 · 0.07em · table header</span>
+        <span class="type-demo" style="font-size:0.7rem;font-weight:700;letter-spacing:0.07em;text-transform:uppercase;color:var(--text-3)">Original file · Proposed name · State</span>
+      </div>
+      <div class="type-row">
+        <span class="type-meta">13px · mono · original filename</span>
+        <span class="type-demo mono" style="font-size:13px;color:var(--text-3)">Super Mario Bros. (World) [!].nes</span>
+      </div>
+      <div class="type-row">
+        <span class="type-meta">13px · mono · proposed name</span>
+        <span class="type-demo mono" style="font-size:13px;color:var(--accent)">Super Mario Bros. (World) (1985).nes</span>
+      </div>
+      <div class="type-row">
+        <span class="type-meta">0.74rem · 400 · chip and counter</span>
+        <span class="type-demo" style="font-size:0.74rem;color:var(--text-2)">state all 128</span>
+      </div>
+      <div class="type-row">
+        <span class="type-meta">0.72rem · 600 · state tag</span>
+        <span class="type-demo"><span class="tag tag-ok"><span class="ico" aria-hidden="true">✓</span>Renamed</span></span>
+      </div>
+      <div class="type-row">
+        <span class="type-meta">0.72rem · 400 · note, destination</span>
+        <span class="type-demo" style="font-size:0.72rem;color:var(--text-3)">to /home/lenovomint/ROMs/Nintendo</span>
+      </div>
+      <div class="type-row">
+        <span class="type-meta">0.7rem · 400 · quota provider</span>
+        <span class="type-demo" style="font-size:0.7rem;color:var(--text-3)">ScreenScraper 128 / 500</span>
+      </div>
+      <div class="type-row">
+        <span class="type-meta">0.68rem · 700 · 0.08em · field label</span>
+        <span class="type-demo" style="font-size:0.68rem;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:var(--text-3)">Developer ID</span>
+      </div>
+      <div class="type-row">
+        <span class="type-meta">0.68rem · mono · keyboard key</span>
+        <span class="type-demo"><kbd class="kbd">⌘K</kbd></span>
+      </div>
+      <div class="type-row">
+        <span class="type-meta">0.76rem · mono · folder path</span>
+        <span class="type-demo mono" style="font-size:0.76rem;color:var(--text-2)">/home/lenovomint/ROMs/Nintendo</span>
+      </div>
+      <div class="type-row">
+        <span class="type-meta">0.76rem · mono · year</span>
+        <span class="type-demo mono" style="font-size:0.76rem;color:var(--text-2)">1985</span>
+      </div>
+      <div class="type-row">
+        <span class="type-meta">0.74rem · mono · log line</span>
+        <span class="type-demo mono" style="font-size:0.74rem;color:var(--text-2)">[10:42:15] Folder selected: /home/lenovomint/ROMs</span>
+      </div>
+      <div class="type-row">
+        <span class="type-meta">0.72rem · 400 · 1.6 · field hint</span>
+        <span class="type-demo" style="font-size:0.72rem;line-height:1.6;color:var(--text-3)">How many files are processed at the same time (1 to 16).</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================ spacing -->
+  <section id="spacing" aria-labelledby="spacing-title">
+    <h2 id="spacing-title">Spacing</h2>
+    <p class="hint" style="margin-bottom:14px">
+      The stylesheet declares no spacing tokens: every gap, padding and height is a literal value.
+    </p>
+    <div class="grid g5">
+      <div class="space-cell">
+        <div class="space-bar" style="width:2px"></div>
+        <p class="caption">2px</p><p class="where">selection bar, tag padding, note margin</p>
+      </div>
+      <div class="space-cell">
+        <div class="space-bar" style="width:4px"></div>
+        <p class="caption">4px</p><p class="where">key padding, height of every bar</p>
+      </div>
+      <div class="space-cell">
+        <div class="space-bar" style="width:6px"></div>
+        <p class="caption">6px</p><p class="where">chip gap, field gap, switch gap</p>
+      </div>
+      <div class="space-cell">
+        <div class="space-bar" style="width:8px"></div>
+        <p class="caption">8px</p><p class="where">command field, counts, sort, confidence</p>
+      </div>
+      <div class="space-cell">
+        <div class="space-bar" style="width:10px"></div>
+        <p class="caption">10px</p><p class="where">brand gap, cell padding, status padding</p>
+      </div>
+      <div class="space-cell">
+        <div class="space-bar" style="width:12px"></div>
+        <p class="caption">12px</p><p class="where">quota, legend, drawer head, panel gap</p>
+      </div>
+      <div class="space-cell">
+        <div class="space-bar" style="width:14px"></div>
+        <p class="caption">14px</p><p class="where">command strip, filter row, settings gap</p>
+      </div>
+      <div class="space-cell">
+        <div class="space-bar" style="width:16px"></div>
+        <p class="caption">16px</p><p class="where">topbar gap and padding, bulk bar</p>
+      </div>
+      <div class="space-cell">
+        <div class="space-bar" style="width:18px"></div>
+        <p class="caption">18px</p><p class="where">metrics gap, settings head padding</p>
+      </div>
+      <div class="space-cell">
+        <div class="space-bar" style="width:20px"></div>
+        <p class="caption">20px</p><p class="where">settings grid gap, modal padding</p>
+      </div>
+      <div class="space-cell">
+        <div class="space-bar" style="width:24px"></div>
+        <p class="caption">24px</p><p class="where">settings pane padding, modal backdrop</p>
+      </div>
+      <div class="space-cell">
+        <div class="space-bar" style="width:56px"></div>
+        <p class="caption">56px</p><p class="where">the height of the topbar</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================= radius -->
+  <section id="radius" aria-labelledby="radius-title">
+    <h2 id="radius-title">Radius</h2>
+    <div class="grid g5">
+      <div class="radius-cell">
+        <div class="radius-demo" style="border-radius:16px"></div>
+        <p class="caption">--radius · 16px</p><p class="where">panels, modal boxes</p>
+      </div>
+      <div class="radius-cell">
+        <div class="radius-demo" style="border-radius:10px"></div>
+        <p class="caption">--radius-sm · 10px</p><p class="where">inputs, buttons, chips, selects, tags</p>
+      </div>
+      <div class="radius-cell">
+        <div class="radius-demo" style="border-radius:9px"></div>
+        <p class="caption">9px</p><p class="where">the brand mark</p>
+      </div>
+      <div class="radius-cell">
+        <div class="radius-demo" style="border-radius:6px"></div>
+        <p class="caption">6px</p><p class="where">the proposed name field</p>
+      </div>
+      <div class="radius-cell">
+        <div class="radius-demo" style="border-radius:5px"></div>
+        <p class="caption">5px</p><p class="where">the keyboard keys</p>
+      </div>
+      <div class="radius-cell">
+        <div class="radius-demo" style="border-radius:2px"></div>
+        <p class="caption">2px</p><p class="where">the bars and the tracks</p>
+      </div>
+      <div class="radius-cell">
+        <div class="radius-demo" style="border-radius:1px"></div>
+        <p class="caption">1px</p><p class="where">the selection bar, the status square</p>
+      </div>
+      <div class="radius-cell">
+        <div class="radius-demo" style="border-radius:9999px"></div>
+        <p class="caption">9999px</p><p class="where">the metric progress track</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================ shadows -->
+  <section id="shadows" aria-labelledby="shadows-title">
+    <h2 id="shadows-title">Shadows</h2>
+    <p class="hint" style="margin-bottom:14px">
+      No shadow tokens, and no elevation on the cards: the flat surfaces come from the surface tokens alone.
+      Two box shadows exist in the whole stylesheet.
+    </p>
+    <div class="grid g3">
+      <div class="panel">
+        <h3>Focus ring</h3>
+        <div class="shadow-stage"><div class="shadow-box focus">2px · --focus</div></div>
+        <p class="hint mono" style="font-size:0.68rem">outline: 2px solid var(--focus); outline-offset: 2px;<br>box-shadow: 0 0 0 4px rgba(12, 16, 19, 0.9);</p>
+      </div>
+      <div class="panel">
+        <h3>Modal box</h3>
+        <div class="shadow-stage"><div class="shadow-box modal">0 30px 60px -30px</div></div>
+        <p class="hint mono" style="font-size:0.68rem">box-shadow: 0 30px 60px -30px rgba(0, 0, 0, 0.9);</p>
+      </div>
+      <div class="panel">
+        <h3>Modal backdrop</h3>
+        <div class="shadow-stage" style="background:rgba(12, 16, 19, 0.78)"><div class="shadow-box">0.78 alpha</div></div>
+        <p class="hint mono" style="font-size:0.68rem">background: rgba(12, 16, 19, 0.78);</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================= motion -->
+  <section id="motion" aria-labelledby="motion-title">
+    <h2 id="motion-title">Motion</h2>
+    <div class="grid g4">
+      <div class="panel motion-card">
+        <h3>Easing</h3>
+        <p class="value">cubic-bezier(0.4, 0, 0.2, 1)</p>
+        <svg class="ease-curve" viewBox="0 0 200 72" role="img" aria-label="The easing curve cubic-bezier 0.4, 0, 0.2, 1">
+          <path d="M0 72 C 80 72, 40 0, 200 0" fill="none" stroke="#5eead4" stroke-width="2"/>
+          <line x1="0" y1="72" x2="200" y2="72" stroke="#2b3540" stroke-width="1"/>
+          <line x1="0" y1="0" x2="0" y2="72" stroke="#2b3540" stroke-width="1"/>
+        </svg>
+        <p class="where">--ease. Every transition of the file uses it.</p>
+      </div>
+      <div class="panel motion-card">
+        <h3>Durations</h3>
+        <p class="value">0.18s · 0.3s · 2.4s</p>
+        <p class="where">0.18s — the tabs, the command field, the chips, the buttons, the inputs, the drawer caret.<br><br>0.3s — the width of the progress bar.<br><br>2.4s — the pulse of the live status square, infinite.</p>
+      </div>
+      <div class="panel motion-card">
+        <h3>The only keyframe</h3>
+        <div class="pulse-demo">
+          <span class="sq" aria-hidden="true"></span>
+          <span class="run is-live" style="font-size:0.72rem;font-weight:700;letter-spacing:0.06em;color:var(--accent)">RUNNING</span>
+        </div>
+        <p class="value" style="font-size:0.7rem;line-height:1.5">@keyframes pulse { 0%, 100% { opacity: 1 } 50% { opacity: 0.35 } }</p>
+        <p class="where">The only keyframe of the stylesheet.</p>
+      </div>
+      <div class="panel motion-card">
+        <h3>Reduced motion</h3>
+        <p class="value" style="font-size:0.7rem;line-height:1.6">@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }</p>
+        <p class="where">The stylesheet declares the block, so the pulse and every transition stop under reduce.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================= components -->
+  <section id="components" aria-labelledby="components-title">
+    <h2 id="components-title">Components</h2>
+
+    <h3 style="margin-top:8px">Command bar</h3>
+    <div class="frame">
+      <div class="frame-title"><span>topbar · 56px · --bg-card</span><span>frontend/src/style.css</span></div>
+      <div class="topbar">
+        <h1 class="brand" style="font-size:inherit;font-weight:inherit">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 2 7l10 5 10-5-10-5Z"/><path d="m2 17 10 5 10-5"/></svg>
+          </span>
+          <span class="brand-text">
+            <span class="brand-name">Nexus ROMs</span>
+            <span class="brand-sub">Premium engine</span>
+          </span>
+        </h1>
+
+        <nav class="primary" aria-label="Primary">
+          <button class="navbtn" type="button">Scan</button>
+          <button class="navbtn" type="button" aria-current="page">Results</button>
+          <button class="navbtn" type="button">Settings</button>
+        </nav>
+
+        <div class="cmdwrap">
+          <form class="command" role="search" onsubmit="return false;">
+            <label class="sr-only" for="board-command">Search the ROM library or run a command</label>
+            <svg class="cmd-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m21 21-4.3-4.3"/><circle cx="11" cy="11" r="7"/></svg>
+            <input id="board-command" class="cmd-input" type="search" autocomplete="off" spellcheck="false"
+                   placeholder="Search the library or type a command…" aria-describedby="board-cmd-hint">
+            <kbd class="kbd">⌘K</kbd>
+          </form>
+          <p class="sr-only" id="board-cmd-hint">Press Command K to focus the command bar. Type to filter the results table.</p>
+        </div>
+
+        <div class="status" role="group" aria-label="Engine status">
+          <span class="run is-live"><span class="sq" aria-hidden="true"></span>RUNNING</span>
+          <span class="stat mono" aria-label="Files processed">412 / 2,048</span>
+        </div>
+
+        <div class="quota" role="group" aria-label="Provider quota this month">
+          <span class="q-item">
+            <span class="q-name">ScreenScraper</span>
+            <span class="q-val mono">128 / 500</span>
+            <span class="q-bar" aria-hidden="true"><span style="width:26%"></span></span>
+          </span>
+          <span class="q-item">
+            <span class="q-name">TheGamesDB</span>
+            <span class="q-val mono">64 / ∞</span>
+            <span class="q-bar" aria-hidden="true"><span class="warn" style="width:80%"></span></span>
+          </span>
+        </div>
+      </div>
+
+      <div class="cmdstrip">
+        <span class="field-label" id="board-folder-label">Source folder</span>
+        <div class="folderwrap">
+          <input class="folder" type="text" readonly value="/home/lenovomint/ROMs/Nintendo" aria-labelledby="board-folder-label" />
+          <button class="btn" type="button" aria-label="Choose the source folder">Browse</button>
+        </div>
+        <div class="engine" role="group" aria-label="Engine controls">
+          <button class="btn btn-warn" type="button">Pause</button>
+          <button class="btn btn-err" type="button">Stop</button>
+        </div>
+      </div>
+
+      <div class="metrics">
+        <p class="metric">
+          <span>Processed</span><strong>412</strong>
+          <span class="sep" aria-hidden="true">·</span>
+          <span>Queue</span><strong>2,048</strong>
+          <span class="sep" aria-hidden="true">·</span>
+          <strong>20%</strong>
+        </p>
+        <span class="metric-track" role="progressbar" aria-label="Files processed in this session" aria-valuemin="0" aria-valuemax="2048" aria-valuenow="412" aria-valuetext="412 of 2,048 files processed">
+          <span style="width:20%"></span>
+        </span>
+        <p class="metric-live mono" style="font-size:0.72rem;color:var(--text-2)">Super Mario Bros. (World) (1985).nes</p>
+      </div>
+    </div>
+
+    <h3 style="margin-top:26px">Filter chips and sort</h3>
+    <div class="frame">
+      <div class="frame-title"><span>filterbar · --bg-card</span><span>aria-pressed carries the active chip</span></div>
+      <div class="filterbar">
+        <div class="filters" role="group" aria-label="Filter the results">
+          <button class="chip" type="button" aria-pressed="true">
+            <span class="chip-key">state</span><span class="chip-val">all</span><span class="mono">128</span>
+          </button>
+          <button class="chip" type="button" aria-pressed="false">
+            <span class="chip-key">state</span><span class="chip-val">ready</span><span class="mono">120</span>
+          </button>
+          <button class="chip" type="button" aria-pressed="false">
+            <span class="chip-key">state</span><span class="chip-val">conflict</span><span class="mono">0</span>
+          </button>
+          <button class="chip" type="button" aria-pressed="false">
+            <span class="chip-key">state</span><span class="chip-val">failed</span><span class="mono">3</span>
+          </button>
+          <button class="chip" type="button" aria-pressed="false">
+            <span class="chip-key">state</span><span class="chip-val">renamed</span><span class="mono">5</span>
+          </button>
+        </div>
+        <p class="counts">
+          <span class="strong mono">128 results</span>
+          <span class="sep" aria-hidden="true">·</span>
+          <span class="mono">128 matched</span>
+        </p>
+        <div class="sortwrap">
+          <label class="sortlabel" for="board-sort">Sort</label>
+          <select class="sort" id="board-sort">
+            <option>Original file (A → Z)</option>
+            <option>Proposed name (A → Z)</option>
+            <option>State</option>
+          </select>
+          <button class="btn btn-quiet btn-small" type="button" aria-label="Sort direction: ascending" aria-pressed="false">↑</button>
+        </div>
+      </div>
+    </div>
+
+    <h3 style="margin-top:26px">Dense results row</h3>
+    <div class="frame">
+      <div class="frame-title"><span>rows of 32px · the proposed name is read-only</span><span>13px mono</span></div>
+      <table class="results">
+        <caption>Identified ROM files with the original filename, the proposed name built with the active naming template and the state of every row.</caption>
+        <colgroup>
+          <col style="width:36px"><col style="width:26%"><col style="width:26%"><col style="width:84px">
+          <col style="width:60px"><col style="width:96px"><col style="width:88px"><col style="width:116px">
+        </colgroup>
+        <thead>
+          <tr>
+            <th scope="col"><input type="checkbox" checked aria-label="Select every renameable result"></th>
+            <th scope="col">Original file</th>
+            <th scope="col">Proposed name <span class="mono" style="color:var(--accent);font-size:0.68rem">{Name} ({Region})</span></th>
+            <th scope="col">Platform</th>
+            <th scope="col" style="text-align:right">Year</th>
+            <th scope="col">Provider</th>
+            <th scope="col" style="text-align:right">Confidence</th>
+            <th scope="col">State</th>
+          </tr>
+        </thead>
         <tbody>
-          <tr><td class="mono">Super Mario Bros. (World) [!].nes</td><td style="color:var(--primary);font-weight:600">Super Mario Bros. (World) (1985).nes</td></tr>
-          <tr><td class="mono">Metal Gear Solid (USA) (Disc 1).zip</td><td><span class="badge badge-err">✕ Failed</span></td></tr>
+          <tr class="is-sel">
+            <td class="c-sel"><input type="checkbox" checked aria-label="Select Super Mario Bros. (World) [!].nes"></td>
+            <td class="c-orig"><span class="fn" title="Super Mario Bros. (World) [!].nes">Super Mario Bros. (World) [!].nes</span></td>
+            <td class="c-prop">
+              <input class="pn" type="text" readonly value="Super Mario Bros. (World) (1985).nes"
+                     aria-label="Proposed name for Super Mario Bros. (World) [!].nes, read only" />
+            </td>
+            <td class="c-empty" aria-label="Platform not reported">—</td>
+            <td class="c-year c-empty" aria-label="Year not reported">—</td>
+            <td class="c-prov c-empty" aria-label="Provider not reported">—</td>
+            <td><span class="conf"><span class="mono num c-empty" aria-label="Confidence not reported">—</span></span></td>
+            <td><span class="tag tag-ok"><span class="ico" aria-hidden="true">✓</span>Ready</span></td>
+          </tr>
+          <tr class="is-error">
+            <td class="c-sel"><input type="checkbox" checked aria-label="Select Metal Gear Solid (USA) (Disc 1).zip"></td>
+            <td class="c-orig"><span class="fn" title="Metal Gear Solid (USA) (Disc 1).zip">Metal Gear Solid (USA) (Disc 1).zip</span></td>
+            <td class="c-prop">
+              <input class="pn" type="text" readonly value="Metal Gear Solid (USA) (1998).zip"
+                     aria-label="Proposed name for Metal Gear Solid (USA) (Disc 1).zip, read only" />
+              <span class="row-note"><span aria-hidden="true">✕</span> The file could not be renamed</span>
+            </td>
+            <td class="c-empty" aria-label="Platform not reported">—</td>
+            <td class="c-year c-empty" aria-label="Year not reported">—</td>
+            <td class="c-prov c-empty" aria-label="Provider not reported">—</td>
+            <td><span class="conf"><span class="cbar warn" aria-hidden="true"><span style="width:38%"></span></span><span class="mono num warn">38</span></span></td>
+            <td><span class="tag tag-err"><span class="ico" aria-hidden="true">✕</span>Failed</span></td>
+          </tr>
+          <tr class="is-renamed">
+            <td class="c-sel"><input type="checkbox" disabled aria-label="Select Castlevania (USA) (1991).zip"></td>
+            <td class="c-orig"><span class="fn" title="Castlevania (USA) (1991).zip">Castlevania (USA) (1991).zip</span></td>
+            <td class="c-prop">
+              <input class="pn" type="text" readonly value="Castlevania (USA) (1991).zip"
+                     aria-label="Proposed name for Castlevania (USA) (1991).zip, read only" />
+            </td>
+            <td class="c-empty" aria-label="Platform not reported">—</td>
+            <td class="c-year c-empty" aria-label="Year not reported">—</td>
+            <td class="c-prov c-empty" aria-label="Provider not reported">—</td>
+            <td><span class="conf"><span class="cbar" aria-hidden="true"><span style="width:92%"></span></span><span class="mono num">92</span></span></td>
+            <td><span class="tag tag-ok"><span class="ico" aria-hidden="true">✓</span>Renamed</span></td>
+          </tr>
+          <tr class="load-band">
+            <td colspan="8">
+              <span class="load-inner">
+                <span>Platform, year, provider and confidence are not reported by the engine yet.</span>
+                <span class="mono">412 / 2,048 processed</span>
+              </span>
+              <span class="load-note">The list grows as the engine finishes — rename the selected rows once the scan is done.</span>
+            </td>
+          </tr>
         </tbody>
       </table>
     </div>
-  </div>
 
-  <h2>Motion</h2>
-  <div class="grid g3">
-    <div class="panel"><p style="font-size:0.85rem;font-weight:600">Standard</p><p class="caption">0.3s cubic-bezier(0.4, 0, 0.2, 1) — tabs, inputs, buttons</p></div>
-    <div class="panel"><p style="font-size:0.85rem;font-weight:600">Spring</p><p class="caption">0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) — button lift</p></div>
-    <div class="panel"><p style="font-size:0.85rem;font-weight:600">Reduced motion</p><p class="caption">Every artboard adds a prefers-reduced-motion block; the source has none</p></div>
-  </div>
+    <h3 style="margin-top:26px">Bulk bar</h3>
+    <div class="frame">
+      <div class="frame-title"><span>bulkbar · 48px · pinned below the table</span><span>the legend gives up its room below 1280px</span></div>
+      <div class="bulkbar">
+        <div class="bulk-left">
+          <p class="sel">
+            <span class="bar" aria-hidden="true"></span>
+            <span class="count">12 selected</span>
+          </p>
+          <button class="btn btn-primary" type="button">Rename selected</button>
+          <button class="btn" type="button">Clear selection</button>
+          <p class="dest mono" aria-label="Destination folder">to /home/lenovomint/ROMs/Nintendo</p>
+        </div>
+        <ul class="legend" aria-label="Keyboard shortcuts">
+          <li><span class="legend-label">Shortcuts</span></li>
+          <li><kbd>⌘K</kbd> command</li>
+          <li><kbd>/</kbd> search</li>
+          <li><kbd>↑</kbd><kbd>↓</kbd> move row</li>
+          <li><kbd>↵</kbd> commit name</li>
+          <li><kbd>Alt X</kbd> toggle select</li>
+          <li><kbd>⌘↵</kbd> rename selected</li>
+        </ul>
+      </div>
+    </div>
+
+    <h3 style="margin-top:26px">Buttons, inputs and badges</h3>
+    <div class="grid g3">
+      <div class="panel">
+        <h3>Buttons</h3>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+          <button class="btn btn-primary" type="button">Save changes</button>
+          <button class="btn" type="button">Browse</button>
+          <button class="btn btn-quiet" type="button">Cancel</button>
+          <button class="btn btn-warn" type="button">Pause</button>
+          <button class="btn btn-err" type="button">Stop</button>
+          <button class="btn" type="button" disabled>Clear selection</button>
+        </div>
+        <p class="hint">Primary = --accent fill with --bg-app text, turning to --accent-2 on hover. Quiet = transparent with a hairline. Warning and error = transparent with a 0.5 alpha border. Disabled = 0.45 opacity.</p>
+      </div>
+
+      <div class="panel">
+        <h3>Inputs</h3>
+        <div style="display:grid;gap:12px">
+          <div class="field">
+            <label class="field-label" for="board-dev">Developer ID</label>
+            <input id="board-dev" type="text" placeholder="Enter the developer ID">
+          </div>
+          <div class="field">
+            <label class="field-label" for="board-tpl">Naming template</label>
+            <input id="board-tpl" type="text" value="{Name} ({Region})">
+            <p class="field-hint"><span class="tok">Base:</span> {Name} &nbsp;{Region} &nbsp;{Languages} &nbsp;{Year}</p>
+          </div>
+          <div class="field">
+            <label class="field-label" for="board-workers">Parallel workers (CPU / IO)</label>
+            <input id="board-workers" type="number" value="4" min="1" max="16">
+          </div>
+          <div class="switches">
+            <label class="switch"><input type="checkbox" checked> Search by hash</label>
+            <label class="switch"><input type="checkbox" checked> Search by name</label>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>Badges and states</h3>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">
+          <span class="tag tag-ok"><span class="ico" aria-hidden="true">✓</span>Ready</span>
+          <span class="tag tag-ok"><span class="ico" aria-hidden="true">✓</span>Renamed</span>
+          <span class="tag tag-warn"><span class="ico" aria-hidden="true">⚠</span>Conflict</span>
+          <span class="tag tag-err"><span class="ico" aria-hidden="true">✕</span>Failed</span>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px">
+          <span class="run is-live"><span class="sq" aria-hidden="true"></span>RUNNING</span>
+          <span class="run is-idle"><span class="sq" aria-hidden="true"></span>IDLE</span>
+          <span class="run is-warn"><span class="sq" aria-hidden="true"></span>PAUSED</span>
+          <span class="run is-ok"><span class="sq" aria-hidden="true"></span>COMPLETED</span>
+          <span class="run is-err"><span class="sq" aria-hidden="true"></span>ERROR</span>
+        </div>
+        <p class="hint">The state always travels with its icon and its word: the colour never carries the state alone. The tag keeps the colour in the text and in the border, and the fill stays on the dark surface, so the word never drops below 4.5:1.</p>
+      </div>
+    </div>
+
+    <h3 style="margin-top:26px">Log drawer</h3>
+    <div class="frame">
+      <div class="frame-title"><span>logdrawer · below the table</span><span>the last two entries stay visible while it is closed</span></div>
+      <div class="logdrawer">
+        <div class="drawer-head">
+          <button class="drawer-toggle" type="button" aria-expanded="true" aria-controls="board-log-stream">
+            <span class="caret" aria-hidden="true">▸</span>
+            Activity log
+            <span class="count">128</span>
+          </button>
+          <div class="drawer-preview">
+            <div class="log-item">
+              <span class="log-time">[10:42:15]</span>
+              <span class="log-msg-success">
+                <span class="log-kind log-kind-success" aria-hidden="true">✓</span>
+                <span class="sr-only">Ok: </span>Folder selected: /home/lenovomint/ROMs/Nintendo
+              </span>
+            </div>
+            <div class="log-item">
+              <span class="log-time">[10:42:16]</span>
+              <span class="log-msg-warning">
+                <span class="log-kind log-kind-warning" aria-hidden="true">⚠</span>
+                <span class="sr-only">Warning: </span>Requests per second is empty: the default value (4) is applied
+              </span>
+            </div>
+          </div>
+        </div>
+        <div class="logstream" id="board-log-stream">
+          <div class="log-item">
+            <span class="log-time">[10:42:15]</span>
+            <span class="log-msg-info">
+              <span class="log-kind log-kind-info" aria-hidden="true">ℹ</span>
+              <span class="sr-only">Info: </span>Starting a new scan…
+            </span>
+          </div>
+          <div class="log-item">
+            <span class="log-time">[10:42:15]</span>
+            <span class="log-msg-error">
+              <span class="log-kind log-kind-error" aria-hidden="true">✕</span>
+              <span class="sr-only">Error: </span>Error: Metal Gear Solid (USA) (Disc 1).zip
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
 </main>
+
+<aside id="gaps" aria-labelledby="gaps-title">
+  <h2 id="gaps-title">Known gaps in the current interface</h2>
+  <div class="panel">
+    <ol>
+      <li>The proposed name cannot be edited in the table: the cell is read-only, so the naming template in the settings is the only way to change a name.</li>
+      <li>The engine reports no platform, no year, no provider and no confidence: four of the eight columns are permanently <code>—</code>.</li>
+      <li>The <code>conflict</code> chip is hardcoded to <code>0</code> and the filter behind it matches no row.</li>
+      <li>The <code>Results</code> tab repeats the <code>Scan</code> tab: only the command strip and the metrics strip differ.</li>
+      <li>The keyboard legend advertises six shortcuts and only <code>⌘K</code> is bound.</li>
+      <li><code>Rename selected</code> is disabled only when the table is empty, not when the selection is empty.</li>
+      <li>The source folder is read-only: the path can only be chosen with the <code>Browse</code> button.</li>
+      <li>The command field only filters the table, although its placeholder promises commands.</li>
+      <li>The destructive rename has no confirmation, no preview and no undo.</li>
+      <li>The progress is read twice: in the status pill and again in the metrics strip.</li>
+      <li>The progress bar reports <code>aria-valuemax="0"</code> while the queue is still empty.</li>
+      <li>A single file can only be renamed through the bulk action.</li>
+      <li>The log keeps the last 100 lines in memory and drops the rest without telling the user.</li>
+    </ol>
+  </div>
+</aside>
+
+<footer>
+  <span>Nexus ROMs · design system board · 1440px</span>
+  <span>source: frontend/src/style.css · system font stacks only</span>
+</footer>
+
 </body>
 </html>

@@ -2,6 +2,7 @@
   "title": "Nexus ROMs — interface directions",
   "brief": "Ten UX/UI-grounded redesign directions for the Nexus ROMs desktop app (Wails + Svelte), each as a self-contained 1440x900 artboard. Direction 01 repairs the interface that already exists; the other nine change the layout or the interaction model, not only the colours.",
   "feature": "odd/tasks/redesign-interface-directions.md",
+  "chosen": "11-command-bar-focus-palette.html",
   "artboards": [
     {
       "file": "01-legacy-fix.html",
@@ -70,6 +71,13 @@
       "file": "10-focus-queue.html",
       "title": "Focus queue",
       "tradeoff": "The most careful review for hundreds of files, but there is no overview, so triaging a mixed batch is slow.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "11-command-bar-focus-palette.html",
+      "title": "Command bar, focus palette",
+      "tradeoff": "Direction 03's density with direction 10's calm palette: fastest for a keyboard-first expert, but the hidden affordances still intimidate a first-time user.",
       "width": 1440,
       "height": 900
     }
