@@ -61,7 +61,9 @@ Once you have your credentials, enter them in the **Settings** tab within the ap
 3. Run in development mode (Live Reload):
 
    ```bash
-   wails dev
+   cd ~/Escritorio/romsRename
+export PATH=$PATH:/home/lenovomint/go/bin
+wails dev
    ```
 
 ### 🔨 Building for Production
