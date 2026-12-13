@@ -74,6 +74,21 @@ wails build
 
 The compiled binary will be located in the `build/bin` directory.
 
+## ⚙️ Configuration Keys
+
+Besides the API credentials, the engine reads its behaviour from the `config` table of its database. Every key below can be changed from the **Settings** tab of the application.
+
+| Key | Default | Meaning |
+| :--- | :--- | :--- |
+| `naming_template` | `{Name} ({Region})` | Tokens used to build the new file name. |
+| `worker_count` | `4` | Number of files processed in parallel. |
+| `requests_per_second` | `4` | Maximum provider requests per second allowed to the whole run. `0` means unlimited. |
+| `max_attempts` | `3` | Processing attempts per file before a resumed session leaves it out. `0` means unlimited. |
+| `quota_limit_screenscraper` | `0` | Monthly request cap for ScreenScraper. `0` means unlimited. |
+| `quota_limit_thegamesdb` | `0` | Monthly request cap for TheGamesDB. `0` means unlimited. |
+
+The monthly quota of a provider is enforced as soon as a limit is configured: once the cap of the current month is reached, that provider is not called anymore and the remaining files stay pending for the next run. The usage counter of every provider is reset at the beginning of each month.
+
 ## 📦 Automated Releases
 
 This repository is configured with **GitHub Actions** to automatically build and package the application for **Windows, Linux, and macOS**. 
@@ -121,6 +136,7 @@ For providers with daily or monthly limits like ScreenScraper:
 
 - **Scenario**: The system tracks the current month and the number of requests made.
 - **Scenario**: At the start of a new month, the counter automatically resets to ensure accurate tracking against your subscription tier.
+- **Scenario**: If a monthly limit is configured for a provider, the provider is not called anymore once the cap of the current month is reached.
 
 ### 4. Robust Error Reporting
 
@@ -158,6 +174,8 @@ To view coverage:
 ```bash
 make coverage # Generates and opens HTML report
 ```
+
+Every pull request runs the same checks in GitHub Actions: `gofmt`, `go vet`, the unit tests (also with the race detector) and the frontend build.
 
 ---
 *Developed with focus on speed, aesthetics, and user experience for the Retro Gaming Community.*
