@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"romsRename/internal/db"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -167,6 +168,72 @@ type RenameResult struct {
 	AlreadyHandled bool
 }
 
+// maxIntentosDuplicado acota los intentos de encontrar un nombre libre dentro
+// de la carpeta de duplicados.
+const maxIntentosDuplicado = 100
+
+var (
+	// ultimoSufijoMutex protege ultimoSufijo.
+	ultimoSufijoMutex sync.Mutex
+	// ultimoSufijo es el último nanosecondo usado en un sufijo de duplicado.
+	ultimoSufijo int64
+)
+
+// sufijoDuplicado genera el sufijo hexadecimal de un fichero duplicado. Los
+// nanosecondos completos dan la entropía suficiente: el sufijo anterior,
+// módulo 4096, solo tenía 4096 valores distintos y se repetía con facilidad.
+// Un reloj con poca resolución puede devolver el mismo valor, así que el
+// sufijo generado nunca se repite.
+//
+// Se guarda en una variable para que las pruebas puedan fijar su valor.
+var sufijoDuplicado = func() string {
+	ultimoSufijoMutex.Lock()
+	defer ultimoSufijoMutex.Unlock()
+
+	ns := time.Now().UnixNano()
+	if ns <= ultimoSufijo {
+		ns = ultimoSufijo + 1
+	}
+	ultimoSufijo = ns
+	return fmt.Sprintf("%x", ns)
+}
+
+// destinoExiste indica si la ruta de destino ya está ocupada. Solo "no
+// existe" significa que el destino está libre: cualquier otro error aborta el
+// renombrado, porque tratarlo como libre haría que os.Rename sobrescribiese el
+// fichero que ya está en el destino.
+func destinoExiste(path string) (bool, error) {
+	if _, err := os.Stat(path); err != nil {
+		if os.IsNotExist(err) {
+			return false, nil
+		}
+		return false, fmt.Errorf("no se pudo comprobar el destino %q: %w", path, err)
+	}
+	return true, nil
+}
+
+// rutaDuplicadaLibre busca un nombre libre dentro de la carpeta de duplicados:
+// cada intento usa un sufijo nuevo y el destino se comprueba antes de
+// renombrar, porque os.Rename sobrescribe en Unix. Si ningún intento
+// encuentra un nombre libre, se devuelve un error en vez de sobrescribir un
+// fichero que ya existe.
+func rutaDuplicadaLibre(dupeDir, nombre, ext string) (string, error) {
+	for intento := 0; intento < maxIntentosDuplicado; intento++ {
+		candidato := filepath.Join(dupeDir, nombre+"_sep_"+sufijoDuplicado()+ext)
+
+		existe, err := destinoExiste(candidato)
+		if err != nil {
+			return "", err
+		}
+		if !existe {
+			return candidato, nil
+		}
+	}
+
+	return "", fmt.Errorf("no se pudo encontrar un nombre libre para el duplicado %q tras %d intentos",
+		nombre, maxIntentosDuplicado)
+}
+
 // RenameFileWithResult renames the file on disk and reports where it ended
 // up, so the caller can persist the new paths and the row can be renamed
 // again.
@@ -231,8 +298,16 @@ func RenameFileWithResult(rootPath string, file db.SessionFile) (RenameResult, e
 		}
 	}
 
-	// Si hay colisión, mover a duplicados manteniendo la jerarquía relativa
-	if _, err := os.Stat(newPath); err == nil {
+	// Si hay colisión, mover a duplicados manteniendo la jerarquía relativa.
+	//
+	// La comprobación distingue "el destino no existe" de cualquier otro
+	// error: un error inesperado no puede tratarse como "destino libre",
+	// porque el renombrado sobrescribiría el fichero existente.
+	existe, err := destinoExiste(newPath)
+	if err != nil {
+		return result, err
+	}
+	if existe {
 		dupeDir := filepath.Join(rootPath, "duplicados", filepath.Dir(relPath))
 		if mkErr := os.MkdirAll(dupeDir, 0755); mkErr != nil {
 			return result, fmt.Errorf("error al crear directorio de duplicados: %w", mkErr)
@@ -241,9 +316,18 @@ func RenameFileWithResult(rootPath string, file db.SessionFile) (RenameResult, e
 		// Intentar nombre en carpeta duplicados
 		newPath = filepath.Join(dupeDir, file.NewName.String+ext)
 
-		// Si también hay colisión en duplicados, añadir sufijo temporal/único
-		if _, err := os.Stat(newPath); err == nil {
-			newPath = filepath.Join(dupeDir, file.NewName.String+"_sep_"+fmt.Sprintf("%x", time.Now().UnixNano()%0xFFF)+ext)
+		// Si también hay colisión en duplicados, se busca un nombre libre con
+		// un sufijo único. El destino final se comprueba antes de renombrar,
+		// porque os.Rename sobrescribe en Unix.
+		ocupado, err := destinoExiste(newPath)
+		if err != nil {
+			return result, err
+		}
+		if ocupado {
+			newPath, err = rutaDuplicadaLibre(dupeDir, file.NewName.String, ext)
+			if err != nil {
+				return result, err
+			}
 		}
 	}
 

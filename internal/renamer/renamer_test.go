@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"romsRename/internal/db"
+	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -316,4 +318,168 @@ func TestRenameFileWithResultRenamesTheFileOnDisk(t *testing.T) {
 		assert.Error(t, err)
 		assert.Contains(t, err.Error(), "el archivo no tiene un nuevo nombre validado")
 	})
+}
+
+// useSufijoDuplicado fixes the suffix of the duplicates so the test can
+// predict the name that the rename is going to use. The values are returned
+// in order; the last one is repeated when the rename asks for more.
+func useSufijoDuplicado(t *testing.T, valores ...string) {
+	t.Helper()
+	require.NotEmpty(t, valores, "the test needs at least one suffix")
+
+	original := sufijoDuplicado
+	t.Cleanup(func() { sufijoDuplicado = original })
+
+	indice := 0
+	sufijoDuplicado = func() string {
+		if indice >= len(valores) {
+			return valores[len(valores)-1]
+		}
+		valor := valores[indice]
+		indice++
+		return valor
+	}
+}
+
+// Rule S3: the suffix of a duplicate carries enough entropy to not repeat
+// itself. The old suffix was the nanoseconds modulo 4096, so it only had 4096
+// possible values.
+func TestRenameFileUsesAUniqueSuffixForDuplicates(t *testing.T) {
+	tmpRoot := t.TempDir()
+	dupeDir := filepath.Join(tmpRoot, "duplicados")
+
+	// The file that is renamed and the file that occupies its destination.
+	require.NoError(t, os.WriteFile(filepath.Join(tmpRoot, "game.sfc"), []byte("rom content"), 0644))
+	require.NoError(t, os.WriteFile(filepath.Join(tmpRoot, "Collision.sfc"), []byte("existing"), 0644))
+
+	// The plain name of the duplicate is occupied too, so the duplicate needs
+	// the unique suffix.
+	require.NoError(t, os.MkdirAll(dupeDir, 0755))
+	require.NoError(t, os.WriteFile(filepath.Join(dupeDir, "Collision.sfc"), []byte("plain duplicate"), 0644))
+
+	file := db.SessionFile{
+		RelativePath: "game.sfc",
+		NewName:      sql.NullString{String: "Collision", Valid: true},
+	}
+
+	result, err := RenameFileWithResult(tmpRoot, file)
+	require.NoError(t, err)
+
+	entries, err := os.ReadDir(dupeDir)
+	require.NoError(t, err)
+
+	var created []string
+	for _, entry := range entries {
+		if entry.Name() != "Collision.sfc" {
+			created = append(created, entry.Name())
+		}
+	}
+	require.Len(t, created, 1, "the duplicate must be created with a unique suffix")
+	assert.Regexp(t, `^Collision_sep_[0-9a-f]{8,}\.sfc$`, created[0],
+		"the suffix must carry the whole nanoseconds in hexadecimal, not a module of 4096")
+	assert.Equal(t, filepath.Join("duplicados", created[0]), result.RelativePath,
+		"the path of the duplicate must be reported")
+}
+
+// Rule S3: the final destination is checked again before the rename. When it
+// is occupied another suffix is tried and the file that is already there is
+// never overwritten.
+func TestRenameFileRevalidatesTheDuplicateDestination(t *testing.T) {
+	tmpRoot := t.TempDir()
+	dupeDir := filepath.Join(tmpRoot, "duplicados")
+	require.NoError(t, os.MkdirAll(dupeDir, 0755))
+
+	require.NoError(t, os.WriteFile(filepath.Join(tmpRoot, "game.sfc"), []byte("rom content"), 0644))
+	require.NoError(t, os.WriteFile(filepath.Join(tmpRoot, "Collision.sfc"), []byte("existing"), 0644))
+	require.NoError(t, os.WriteFile(filepath.Join(dupeDir, "Collision.sfc"), []byte("plain duplicate"), 0644))
+	require.NoError(t, os.WriteFile(filepath.Join(dupeDir, "Collision_sep_aaa.sfc"), []byte("first suffix"), 0644))
+
+	// The first suffix is occupied: the rename must try another one.
+	useSufijoDuplicado(t, "aaa", "bbb")
+
+	file := db.SessionFile{
+		RelativePath: "game.sfc",
+		NewName:      sql.NullString{String: "Collision", Valid: true},
+	}
+
+	result, err := RenameFileWithResult(tmpRoot, file)
+	require.NoError(t, err)
+
+	assert.Equal(t, filepath.Join("duplicados", "Collision_sep_bbb.sfc"), result.RelativePath,
+		"the rename must use another suffix when the final destination is occupied")
+
+	content, err := os.ReadFile(filepath.Join(dupeDir, "Collision_sep_bbb.sfc"))
+	require.NoError(t, err)
+	assert.Equal(t, "rom content", string(content),
+		"the renamed file must hold the content of the source file")
+
+	content, err = os.ReadFile(filepath.Join(dupeDir, "Collision_sep_aaa.sfc"))
+	require.NoError(t, err)
+	assert.Equal(t, "first suffix", string(content),
+		"a destination that is already occupied must never be overwritten")
+
+	content, err = os.ReadFile(filepath.Join(dupeDir, "Collision.sfc"))
+	require.NoError(t, err)
+	assert.Equal(t, "plain duplicate", string(content),
+		"a destination that is already occupied must never be overwritten")
+}
+
+// Rule S3: the attempts to find a free name are bounded. When every attempt
+// finds the destination occupied the rename fails with an explicit error
+// instead of overwriting the file that is already there.
+func TestRenameFileFailsWhenNoDuplicateNameIsFree(t *testing.T) {
+	tmpRoot := t.TempDir()
+	dupeDir := filepath.Join(tmpRoot, "duplicados")
+	require.NoError(t, os.MkdirAll(dupeDir, 0755))
+
+	require.NoError(t, os.WriteFile(filepath.Join(tmpRoot, "game.sfc"), []byte("rom content"), 0644))
+	require.NoError(t, os.WriteFile(filepath.Join(tmpRoot, "Collision.sfc"), []byte("existing"), 0644))
+	require.NoError(t, os.WriteFile(filepath.Join(dupeDir, "Collision.sfc"), []byte("plain duplicate"), 0644))
+	require.NoError(t, os.WriteFile(filepath.Join(dupeDir, "Collision_sep_zzz.sfc"), []byte("occupied"), 0644))
+
+	// The suffix never changes: every attempt finds the destination occupied.
+	useSufijoDuplicado(t, "zzz")
+
+	file := db.SessionFile{
+		RelativePath: "game.sfc",
+		NewName:      sql.NullString{String: "Collision", Valid: true},
+	}
+
+	_, err := RenameFileWithResult(tmpRoot, file)
+	require.Error(t, err, "the rename must fail when no free name is found")
+	assert.Contains(t, err.Error(), "no se pudo encontrar un nombre libre")
+
+	assert.FileExists(t, filepath.Join(tmpRoot, "game.sfc"),
+		"the file must not be renamed when no free name is found")
+
+	content, err := os.ReadFile(filepath.Join(dupeDir, "Collision_sep_zzz.sfc"))
+	require.NoError(t, err)
+	assert.Equal(t, "occupied", string(content),
+		"a destination that is already occupied must never be overwritten")
+}
+
+// Rule S4: the collision check tells "the destination does not exist" apart
+// from any other error. When the destination cannot be checked the rename is
+// aborted with an explicit error instead of overwriting the existing file.
+func TestRenameFileAbortsWhenTheDestinationCannotBeChecked(t *testing.T) {
+	tmpRoot := t.TempDir()
+	sourcePath := filepath.Join(tmpRoot, "game.sfc")
+	require.NoError(t, os.WriteFile(sourcePath, []byte("rom content"), 0644))
+
+	// A name longer than the limit of the file system cannot be checked: the
+	// error is not "the file does not exist".
+	longName := strings.Repeat("a", 300)
+
+	file := db.SessionFile{
+		RelativePath: "game.sfc",
+		NewName:      sql.NullString{String: longName, Valid: true},
+	}
+
+	_, err := RenameFileWithResult(tmpRoot, file)
+	require.Error(t, err, "the rename must be aborted when the destination cannot be checked")
+	assert.Contains(t, err.Error(), "no se pudo comprobar el destino")
+	assert.ErrorIs(t, err, syscall.ENAMETOOLONG,
+		"the error of the check must be wrapped")
+	assert.FileExists(t, sourcePath,
+		"the file must not be renamed when the destination cannot be checked")
 }
