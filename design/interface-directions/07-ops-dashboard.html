@@ -1,0 +1,600 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nexus ROMs — 07 Operations panel</title>
+<style>
+  :root {
+    --bg: #04070c;
+    --panel: #0a0f18;
+    --panel-2: #080c14;
+    --line: #1b2431;
+    --edge: #56687e;
+    --teal: #5eead4;
+    --teal-2: #2dd4bf;
+    --teal-deep: #2f7d74;
+    --amber: #fbbf24;
+    --rose: #fb7185;
+    --rose-edge: #9a5566;
+    --ink: #e8eef7;
+    --ink-2: #a9b8ca;
+    --ink-3: #8fa0b5;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    width: 1440px;
+    font-family: var(--sans);
+    color: var(--ink);
+    line-height: 1.5;
+    background-color: var(--bg);
+    background-image:
+      radial-gradient(1100px 520px at 10% -12%, rgba(94, 234, 212, 0.07), transparent 62%),
+      radial-gradient(900px 520px at 104% 112%, rgba(251, 191, 36, 0.05), transparent 62%),
+      linear-gradient(rgba(255, 255, 255, 0.016) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 255, 255, 0.016) 1px, transparent 1px);
+    background-size: auto, auto, 40px 40px, 40px 40px;
+    -webkit-font-smoothing: antialiased;
+  }
+  .mono { font-family: var(--mono); }
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+  :focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; border-radius: 3px; }
+  button { font-family: inherit; cursor: pointer; }
+  .app { display: flex; flex-direction: column; height: 856px; overflow: hidden; }
+
+  /* ── Top bar ─────────────────────────────────────────────── */
+  .topbar {
+    display: flex; align-items: center; gap: 28px;
+    padding: 0 24px; height: 60px; flex: none;
+    background: var(--panel-2);
+    border-bottom: 1px solid var(--line);
+  }
+  .brand { display: flex; align-items: center; gap: 11px; }
+  .brand-mark {
+    width: 32px; height: 32px; border-radius: 5px; display: grid; place-items: center;
+    background: rgba(94, 234, 212, 0.10); border: 1px solid var(--teal-deep);
+  }
+  .brand-name { font-size: 0.98rem; font-weight: 700; line-height: 1.15; letter-spacing: -0.01em; }
+  .brand-sub { font-size: 0.7rem; color: var(--ink-3); line-height: 1.2; letter-spacing: 0.06em; text-transform: uppercase; }
+  .tabs { display: flex; gap: 2px; }
+  .tab {
+    padding: 6px 14px; border-radius: 5px; border: 1px solid transparent; background: transparent;
+    color: var(--ink-2); font-size: 0.82rem; font-weight: 600;
+    transition: background 0.2s cubic-bezier(0.4, 0, 0.2, 1), color 0.2s;
+  }
+  .tab:hover { color: var(--ink); background: rgba(255, 255, 255, 0.05); }
+  .tab[aria-current="page"] {
+    color: var(--teal); background: rgba(94, 234, 212, 0.10); border-color: var(--teal-deep);
+  }
+  .topbar-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+  .status-pill {
+    display: inline-flex; align-items: center; gap: 9px;
+    padding: 6px 14px; border-radius: 9999px; font-size: 0.78rem; font-weight: 600;
+    background: rgba(94, 234, 212, 0.08); border: 1px solid var(--teal-deep); color: var(--teal);
+  }
+  .status-pill .sep { color: var(--ink-3); font-weight: 400; }
+  .pulse {
+    width: 8px; height: 8px; border-radius: 50%; background: var(--teal-2);
+    animation: pulse 1.6s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(94, 234, 212, 0.55); }
+    50% { box-shadow: 0 0 0 5px rgba(94, 234, 212, 0); }
+  }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    padding: 7px 14px; border-radius: 5px; font-size: 0.8rem; font-weight: 700;
+    border: 1px solid transparent; background: transparent; color: var(--ink);
+    transition: background 0.2s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.2s, color 0.2s;
+  }
+  .btn-sm { padding: 5px 11px; font-size: 0.76rem; }
+  .btn-ghost { border-color: var(--edge); color: var(--ink-2); background: rgba(255, 255, 255, 0.02); }
+  .btn-ghost:hover { background: rgba(255, 255, 255, 0.07); color: var(--ink); }
+  .btn-primary { background: var(--teal); border-color: var(--teal); color: #04202b; }
+  .btn-primary:hover { background: #7cf0dc; }
+  .btn-amber { border-color: var(--amber); color: var(--amber); background: rgba(251, 191, 36, 0.08); }
+  .btn-amber:hover { background: rgba(251, 191, 36, 0.16); }
+  .btn-danger { border-color: var(--rose-edge); color: var(--rose); background: rgba(251, 113, 133, 0.06); }
+  .btn-danger:hover { background: rgba(251, 113, 133, 0.14); }
+
+  /* ── Main frame ──────────────────────────────────────────── */
+  main {
+    flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 14px;
+    padding: 14px 24px 16px;
+  }
+  .run-bar { display: flex; align-items: baseline; gap: 14px; flex: none; }
+  .run-bar h1 {
+    font-size: 0.92rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink);
+  }
+  .run-bar h1::before {
+    content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 9px;
+    background: var(--teal); border-radius: 1px; vertical-align: 1px;
+  }
+  .run-meta { font-size: 0.76rem; color: var(--ink-3); }
+  .run-meta .sep { color: #46566b; padding: 0 4px; }
+  .run-right { margin-left: auto; font-size: 0.74rem; color: var(--ink-3); }
+
+  /* ── KPI tiles ───────────────────────────────────────────── */
+  .kpi-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; flex: none; }
+  .kpi {
+    position: relative; overflow: hidden;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 6px;
+    padding: 8px 12px 9px; display: flex; flex-direction: column; gap: 3px;
+  }
+  .kpi::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: var(--teal-deep); }
+  .kpi[data-tone="warn"]::before { background: var(--amber); }
+  .kpi[data-tone="error"]::before { background: var(--rose); }
+  .kpi-label {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 0.72rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-2);
+  }
+  .kpi-value {
+    font-family: var(--mono); font-size: 1.6rem; font-weight: 700; line-height: 1.05;
+    letter-spacing: -0.02em; color: var(--ink); display: flex; align-items: baseline; gap: 2px;
+  }
+  .kpi-value .unit { font-size: 0.82rem; font-weight: 500; color: var(--ink-3); letter-spacing: 0; }
+  .kpi[data-tone="error"] .kpi-value { color: var(--rose); }
+  .kpi[data-tone="warn"] .kpi-value { color: var(--amber); }
+  .kpi-sub { font-size: 0.73rem; color: var(--ink-3); }
+  .meter-line {
+    height: 6px; border: 1px solid var(--edge); border-radius: 3px; background: #111a26;
+    overflow: hidden; margin-top: 1px;
+  }
+  .meter-line > span { display: block; height: 100%; background: var(--teal-2); }
+  .meter-line.is-warn > span { background: var(--amber); }
+  .meter-line.is-error > span { background: var(--rose); }
+  .spark { display: block; }
+
+  /* ── Panels ──────────────────────────────────────────────── */
+  .panel {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 6px;
+    display: flex; flex-direction: column; min-height: 0; overflow: hidden;
+  }
+  .panel-head {
+    display: flex; align-items: center; gap: 10px; padding: 8px 13px;
+    border-bottom: 1px solid var(--line); flex: none;
+  }
+  .panel-head h2 {
+    font-size: 0.78rem; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; color: var(--ink);
+  }
+  .panel-head h2::before {
+    content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 8px;
+    background: var(--teal); border-radius: 1px; vertical-align: 1px;
+  }
+  .panel-head .count {
+    font-family: var(--mono); font-size: 0.72rem; color: var(--ink-3);
+    padding: 1px 8px; border: 1px solid var(--line); border-radius: 9999px;
+  }
+  .panel-head .head-right { margin-left: auto; display: flex; align-items: center; gap: 9px; }
+  .tag {
+    display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 9999px;
+    font-size: 0.7rem; font-weight: 700; letter-spacing: 0.04em; border: 1px solid transparent; white-space: nowrap;
+  }
+  .tag-ok { color: var(--teal); background: rgba(94, 234, 212, 0.10); border-color: var(--teal-deep); }
+  .tag-warn { color: var(--amber); background: rgba(251, 191, 36, 0.10); border-color: rgba(251, 191, 36, 0.45); }
+  .tag-err { color: var(--rose); background: rgba(251, 113, 133, 0.10); border-color: var(--rose-edge); }
+  .tag-idle { color: var(--ink-2); background: rgba(255, 255, 255, 0.04); border-color: var(--edge); }
+
+  .band-top { display: grid; grid-template-columns: 1.62fr 1fr; gap: 14px; height: 250px; flex: none; }
+  .band-bottom { display: grid; grid-template-columns: 1.35fr 1fr; gap: 14px; flex: 1; min-height: 0; }
+
+  /* ── Throughput chart ────────────────────────────────────── */
+  .chart-body { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 6px 10px 8px; }
+  .chart-figure { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .chart-figure svg { width: 100%; height: 100%; display: block; }
+  .ax { font-family: var(--mono); font-size: 13px; fill: #8fa0b5; }
+  .ax-strong { font-family: var(--mono); font-size: 13px; fill: #a9b8ca; }
+  figcaption {
+    font-size: 0.74rem; color: var(--ink-3); padding: 4px 4px 0; border-top: 1px solid var(--line);
+    margin-top: 4px;
+  }
+  figcaption strong { color: var(--teal); font-family: var(--mono); font-weight: 700; }
+
+  /* ── Quota meters ────────────────────────────────────────── */
+  .quota-body { flex: 1; min-height: 0; padding: 8px 13px 10px; display: flex; flex-direction: column; gap: 14px; justify-content: center; }
+  .quota-item { display: flex; flex-direction: column; gap: 5px; }
+  .quota-head { display: flex; align-items: center; gap: 9px; }
+  .quota-head h3 { font-size: 0.88rem; font-weight: 700; color: var(--ink); }
+  .quota-head .tag { margin-left: auto; }
+  .quota-bar {
+    height: 10px; border: 1px solid var(--edge); border-radius: 3px; background: #111a26;
+    overflow: hidden;
+  }
+  .quota-bar > span { display: block; height: 100%; background: var(--teal-2); }
+  .quota-bar.is-warn > span { background: var(--amber); }
+  .quota-nums { display: flex; align-items: baseline; gap: 8px; font-size: 0.78rem; }
+  .quota-nums .used { font-family: var(--mono); font-weight: 700; color: var(--ink); }
+  .quota-nums .pct { font-family: var(--mono); color: var(--ink-3); }
+  .quota-nums .days { margin-left: auto; color: var(--ink-2); }
+  .quota-nums .days strong { color: var(--amber); font-weight: 700; }
+  .quota-note { font-size: 0.73rem; color: var(--ink-3); }
+
+  /* ── Activity feed ───────────────────────────────────────── */
+  .feed-list { list-style: none; flex: 1; min-height: 0; overflow: hidden; padding: 4px 0; }
+  .log-line {
+    display: grid; grid-template-columns: 84px 18px 1fr; align-items: baseline; gap: 8px;
+    padding: 3px 13px; font-family: var(--mono); font-size: 0.755rem; color: var(--ink-2);
+  }
+  .log-line .ts { color: var(--ink-3); }
+  .log-line .glyph { text-align: center; }
+  .log-line .msg { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .log-line[data-kind="ok"] .glyph { color: var(--teal); }
+  .log-line[data-kind="ok"] .msg { color: var(--ink); }
+  .log-line[data-kind="info"] .glyph { color: var(--ink-3); }
+  .log-line[data-kind="quota"] .glyph { color: var(--amber); }
+  .log-line[data-kind="quota"] .msg { color: var(--amber); }
+  .log-line[data-kind="warn"] .glyph { color: var(--amber); }
+  .log-line[data-kind="warn"] .msg { color: var(--amber); }
+  .log-line[data-kind="error"] .glyph { color: var(--rose); }
+  .log-line[data-kind="error"] .msg { color: var(--rose); }
+  .log-line[data-kind="wait"] .glyph { color: var(--ink-3); }
+  .log-line[data-kind="wait"] .msg { color: var(--ink-3); }
+  .feed-foot {
+    display: flex; align-items: center; gap: 12px; padding: 7px 13px;
+    border-top: 1px solid var(--line); flex: none;
+  }
+  .feed-foot .note { font-size: 0.74rem; color: var(--ink-3); }
+  .feed-foot .btn { margin-left: auto; }
+  .feed-state {
+    display: inline-flex; align-items: center; gap: 7px;
+    font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--teal);
+  }
+  .feed-state[data-paused="true"] { color: var(--amber); }
+  .feed-state[data-paused="true"] .pulse { background: var(--amber); animation: none; }
+
+  /* ── Needs attention ─────────────────────────────────────── */
+  .attention-body { flex: 1; min-height: 0; padding: 10px 13px; display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+  .issue {
+    border: 1px solid var(--line); border-left: 3px solid var(--edge); border-radius: 4px;
+    background: rgba(255, 255, 255, 0.018); padding: 7px 10px 8px;
+    display: flex; flex-direction: column; gap: 3px;
+  }
+  .issue[data-state="conflict"] { border-left-color: var(--amber); background: rgba(251, 191, 36, 0.05); }
+  .issue[data-state="error"] { border-left-color: var(--rose); background: rgba(251, 113, 133, 0.05); }
+  .issue[data-state="quota"] { border-left-color: var(--amber); }
+  .issue-head { display: flex; align-items: center; gap: 9px; }
+  .issue-head .meta { font-family: var(--mono); font-size: 0.71rem; color: var(--ink-3); }
+  .issue-head .when { margin-left: auto; font-family: var(--mono); font-size: 0.7rem; color: var(--ink-3); }
+  .issue h3 { font-family: var(--mono); font-size: 0.79rem; font-weight: 700; color: var(--ink); }
+  .issue-reason { font-size: 0.75rem; color: var(--ink-2); }
+  .issue-reason .prop { font-family: var(--mono); font-size: 0.72rem; color: var(--teal); }
+  .issue-actions { display: flex; gap: 7px; margin-top: 2px; }
+  .issue-compact {
+    flex-direction: row; align-items: center; gap: 10px; padding: 6px 10px;
+  }
+  .issue-compact p { font-size: 0.75rem; color: var(--ink-2); }
+  .issue-compact .btn { margin-left: auto; }
+  .attention-foot {
+    display: flex; align-items: center; gap: 10px; padding: 6px 13px;
+    border-top: 1px solid var(--line); flex: none;
+  }
+  .attention-foot p { font-size: 0.74rem; color: var(--ink-3); }
+  .state-key { display: flex; gap: 10px; margin-left: auto; flex-wrap: wrap; }
+  .state-key span { display: inline-flex; align-items: center; gap: 4px; font-size: 0.7rem; color: var(--ink-3); }
+  .state-key .g-ok { color: var(--teal); }
+  .state-key .g-warn { color: var(--amber); }
+  .state-key .g-err { color: var(--rose); }
+  .state-key .g-idle { color: var(--ink-2); }
+
+  /* ── Caption band ────────────────────────────────────────── */
+  .caption-band {
+    display: flex; justify-content: space-between; align-items: center; gap: 16px;
+    padding: 11px 24px; border-top: 1px solid rgba(255,255,255,0.08); background: rgba(2,6,23,0.92);
+    font-size: 0.74rem; color: #94a3b8;
+  }
+  .caption-band strong { color: #f8fafc; font-weight: 700; }
+  .caption-band .meta { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.66rem; color: #64748b; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation: none !important;
+      transition: none !important;
+      scroll-behavior: auto !important;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#5eead4" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M7 9h6M7 13h4M17 9v6M14 12h6"/></svg>
+      </span>
+      <div>
+        <p class="brand-name">Nexus ROMs</p>
+        <p class="brand-sub">Operations</p>
+      </div>
+    </div>
+    <nav class="tabs" aria-label="Primary">
+      <button class="tab" type="button" aria-current="page">Scan</button>
+      <button class="tab" type="button">Results</button>
+      <button class="tab" type="button">Settings</button>
+    </nav>
+    <div class="topbar-right">
+      <span class="status-pill">
+        <span class="pulse" aria-hidden="true"></span>
+        Engine running<span class="sep">·</span>4.2 files/s
+      </span>
+      <button class="btn btn-ghost btn-sm" type="button">Pause</button>
+      <button class="btn btn-danger btn-sm" type="button">Stop</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="run-bar">
+      <h1>Run telemetry</h1>
+      <p class="run-meta mono">/home/lenovomint/ROMs/Nintendo<span class="sep">·</span>4 workers<span class="sep">·</span>4 requests/s<span class="sep">·</span>started 12:04:41</p>
+      <p class="run-right mono">naming template {Name} ({Region})<span class="sep">·</span>max_attempts = 3</p>
+    </div>
+
+    <section class="kpi-row" aria-labelledby="kpi-title">
+      <h2 id="kpi-title" class="sr-only">Key metrics for the current identification run</h2>
+
+      <article class="kpi">
+        <h3 class="kpi-label">Processed</h3>
+        <p class="kpi-value">8<span class="unit"> / 2,048</span></p>
+        <p class="kpi-sub">0.4% of the library scanned</p>
+        <div class="meter-line" role="progressbar" aria-label="Library scan progress" aria-valuemin="0" aria-valuemax="2048" aria-valuenow="8" aria-valuetext="8 of 2,048 files processed"><span style="width:0.4%"></span></div>
+      </article>
+
+      <article class="kpi">
+        <h3 class="kpi-label">Identified</h3>
+        <p class="kpi-value">9</p>
+        <p class="kpi-sub">metadata matched · 0 renamed yet</p>
+        <div class="meter-line" role="progressbar" aria-label="Identified share of attempted files" aria-valuemin="0" aria-valuemax="10" aria-valuenow="9" aria-valuetext="9 of 10 attempted files identified"><span style="width:90%"></span></div>
+      </article>
+
+      <article class="kpi" data-tone="warn">
+        <h3 class="kpi-label">Pending</h3>
+        <p class="kpi-value">1,039</p>
+        <p class="kpi-sub">queued · 4 workers active</p>
+        <div class="meter-line is-warn" role="progressbar" aria-label="Share of the library still queued" aria-valuemin="0" aria-valuemax="2048" aria-valuenow="1039" aria-valuetext="1,039 of 2,048 files still queued"><span style="width:50.7%"></span></div>
+      </article>
+
+      <article class="kpi" data-tone="error">
+        <h3 class="kpi-label"><span aria-hidden="true">✕</span> Errors</h3>
+        <p class="kpi-value">1</p>
+        <p class="kpi-sub">failed · file locked by another process</p>
+        <div class="meter-line is-error" role="progressbar" aria-label="Failed share of attempted files" aria-valuemin="0" aria-valuemax="10" aria-valuenow="1" aria-valuetext="1 of 10 attempted files failed"><span style="width:10%"></span></div>
+      </article>
+
+      <article class="kpi">
+        <h3 class="kpi-label">Throughput</h3>
+        <p class="kpi-value">4.2<span class="unit"> files/s</span></p>
+        <p class="kpi-sub">peak · 3.6 files/s at the last sample</p>
+        <svg class="spark" width="220" height="18" viewBox="0 0 220 24" aria-hidden="true" focusable="false">
+          <polyline points="0,20 20,17 40,8 60,4 80,6 100,12 120,9 140,5 160,8 180,7 200,9 220,8"
+                    fill="none" stroke="#2dd4bf" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+        </svg>
+      </article>
+    </section>
+
+    <div class="band-top">
+      <section class="panel" aria-labelledby="thr-title">
+        <div class="panel-head">
+          <h2 id="thr-title">Throughput</h2>
+          <span class="count">12:04:41 → 12:05:22</span>
+          <div class="head-right">
+            <span class="tag tag-ok"><span aria-hidden="true">▲</span> peak 4.2 files/s</span>
+          </div>
+        </div>
+        <div class="chart-body">
+          <figure class="chart-figure">
+            <svg viewBox="0 0 1040 220" role="img" aria-labelledby="thr-svg-title" aria-describedby="thr-svg-desc" preserveAspectRatio="xMidYMid meet">
+              <title id="thr-svg-title">Identification throughput over the last 42 seconds</title>
+              <desc id="thr-svg-desc">Line chart of throughput in files per second from 12:04:41 to 12:05:22. Throughput rises from 0 to a peak of 4.2 files per second at 12:04:56, dips to 3.2 at 12:05:03 during a ScreenScraper quota check, recovers to 4.0 at 12:05:10 and ends at 3.6 files per second. A dashed reference line marks the 3.0 files per second target.</desc>
+              <defs>
+                <linearGradient id="areaFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#5eead4" stop-opacity="0.26"/>
+                  <stop offset="100%" stop-color="#5eead4" stop-opacity="0"/>
+                </linearGradient>
+              </defs>
+
+              <!-- grid -->
+              <g stroke="#1b2431" stroke-width="1">
+                <line x1="58" y1="16" x2="1000" y2="16"/>
+                <line x1="58" y1="50" x2="1000" y2="50"/>
+                <line x1="58" y1="84" x2="1000" y2="84"/>
+                <line x1="58" y1="118" x2="1000" y2="118"/>
+                <line x1="58" y1="152" x2="1000" y2="152"/>
+                <line x1="58" y1="186" x2="1000" y2="186"/>
+              </g>
+              <g class="ax" text-anchor="end">
+                <text x="48" y="20">5</text>
+                <text x="48" y="54">4</text>
+                <text x="48" y="88">3</text>
+                <text x="48" y="122">2</text>
+                <text x="48" y="156">1</text>
+                <text x="48" y="190">0</text>
+              </g>
+              <text class="ax" transform="rotate(-90 16 101)" x="16" y="101" text-anchor="middle">files/s</text>
+
+              <!-- target reference -->
+              <line x1="58" y1="84" x2="1000" y2="84" stroke="#56687e" stroke-width="1" stroke-dasharray="4 4"/>
+              <text class="ax" x="994" y="99" text-anchor="end">target 3.0 files/s</text>
+
+              <!-- area + line -->
+              <path d="M58,186 L80.4,186 L125.3,165.6 L237.4,114.6 L349.6,70.4 L416.9,43.2 L484.2,50 L573.9,77.2 L663.6,63.6 L731,50 L843.1,56.8 L955.2,60.2 L1000,63.6 L1000,186 Z" fill="url(#areaFill)"/>
+              <polyline points="80.4,186 125.3,165.6 237.4,114.6 349.6,70.4 416.9,43.2 484.2,50 573.9,77.2 663.6,63.6 731,50 843.1,56.8 955.2,60.2 1000,63.6"
+                        fill="none" stroke="#5eead4" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+
+              <!-- quota check dip -->
+              <line x1="573.9" y1="77.2" x2="573.9" y2="186" stroke="#8fa0b5" stroke-width="1" stroke-dasharray="3 3" opacity="0.6"/>
+              <text class="ax" x="583" y="112">quota check · 12:05:02</text>
+
+              <!-- peak marker -->
+              <line x1="416.9" y1="43.2" x2="416.9" y2="186" stroke="#fbbf24" stroke-width="1" stroke-dasharray="3 3" opacity="0.45"/>
+              <circle cx="416.9" cy="43.2" r="8" fill="none" stroke="#fbbf24" stroke-width="1" opacity="0.4"/>
+              <circle cx="416.9" cy="43.2" r="3.5" fill="#fbbf24"/>
+              <text x="428" y="38" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" fill="#fbbf24">4.2 files/s peak</text>
+
+              <!-- live sample -->
+              <circle cx="1000" cy="63.6" r="7" fill="#5eead4" opacity="0.2"/>
+              <circle cx="1000" cy="63.6" r="3" fill="#5eead4"/>
+
+              <!-- x axis -->
+              <g class="ax" text-anchor="middle">
+                <text x="58" y="204">12:04:40</text>
+                <text x="293.5" y="204">12:04:50</text>
+                <text x="529" y="204">12:05:01</text>
+                <text x="764.5" y="204">12:05:11</text>
+                <text x="1000" y="204" text-anchor="end">12:05:22</text>
+              </g>
+            </svg>
+            <figcaption>Files per second over the run — peak <strong>4.2 files/s</strong> at 12:04:56, 3.6 files/s at the last sample, target 3.0 files/s.</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="quota-title">
+        <div class="panel-head">
+          <h2 id="quota-title">Monthly quota</h2>
+          <span class="count">September cycle</span>
+          <div class="head-right">
+            <button class="btn btn-ghost btn-sm" type="button">Adjust limit</button>
+          </div>
+        </div>
+        <div class="quota-body">
+          <article class="quota-item">
+            <div class="quota-head">
+              <h3>ScreenScraper</h3>
+              <span class="tag tag-warn"><span aria-hidden="true">▲</span> Tight</span>
+            </div>
+            <div class="quota-bar is-warn" role="progressbar" aria-label="ScreenScraper monthly quota used" aria-valuemin="0" aria-valuemax="200" aria-valuenow="148" aria-valuetext="148 of 200 monthly requests used, 74 percent, 9 days remaining in the cycle"><span style="width:74%"></span></div>
+            <p class="quota-nums">
+              <span class="used">148 / 200</span>
+              <span class="pct">74% used</span>
+              <span class="days"><strong>9 days</strong> remaining</span>
+            </p>
+            <p class="quota-note">52 requests left · last check 12:05:02</p>
+          </article>
+
+          <article class="quota-item">
+            <div class="quota-head">
+              <h3>TheGamesDB</h3>
+              <span class="tag tag-ok"><span aria-hidden="true">✓</span> Healthy</span>
+            </div>
+            <div class="quota-bar" role="progressbar" aria-label="TheGamesDB monthly quota used" aria-valuemin="0" aria-valuemax="1000" aria-valuenow="62" aria-valuetext="62 of 1,000 monthly requests used, 6 percent, 21 days remaining in the cycle"><span style="width:6.2%"></span></div>
+            <p class="quota-nums">
+              <span class="used">62 / 1,000</span>
+              <span class="pct">6% used</span>
+              <span class="days"><strong style="color:var(--teal)">21 days</strong> remaining</span>
+            </p>
+            <p class="quota-note">938 requests left · 2 matches this run</p>
+          </article>
+        </div>
+      </section>
+    </div>
+
+    <div class="band-bottom">
+      <section class="panel" aria-labelledby="feed-title">
+        <div class="panel-head">
+          <h2 id="feed-title">Activity feed</h2>
+          <span class="count">8 events</span>
+          <div class="head-right">
+            <span class="feed-state" id="feed-state" data-paused="false">
+              <span class="pulse" aria-hidden="true"></span><span id="feed-state-text">Live</span>
+            </span>
+            <button class="btn btn-ghost btn-sm" type="button" id="feed-toggle" aria-pressed="false" data-toggle-feed>Pause feed</button>
+          </div>
+        </div>
+        <ul class="feed-list" id="feed-list">
+          <li class="log-line" data-kind="info"><span class="ts">[12:04:41]</span><span class="glyph" aria-hidden="true">›</span><span class="msg">scanning /home/lenovomint/ROMs/Nintendo</span></li>
+          <li class="log-line" data-kind="info"><span class="ts">[12:04:42]</span><span class="glyph" aria-hidden="true">›</span><span class="msg">2,048 files queued · 4 workers</span></li>
+          <li class="log-line" data-kind="ok"><span class="ts">[12:04:43]</span><span class="glyph" aria-hidden="true">✓</span><span class="msg">hash match · Super Mario Bros. (World) [!].nes</span></li>
+          <li class="log-line" data-kind="ok"><span class="ts">[12:04:52]</span><span class="glyph" aria-hidden="true">✓</span><span class="msg">name match · Castlevania - Symphony of the Night (USA) (v1.0).zip</span></li>
+          <li class="log-line" data-kind="quota"><span class="ts">[12:05:02]</span><span class="glyph" aria-hidden="true">▲</span><span class="msg">quota check · ScreenScraper 148/200</span></li>
+          <li class="log-line" data-kind="ok"><span class="ts">[12:05:19]</span><span class="glyph" aria-hidden="true">✓</span><span class="msg">name match · Pokemon - Red Version (USA, Europe) (Rev 1).gb</span></li>
+          <li class="log-line" data-kind="warn"><span class="ts">[12:05:21]</span><span class="glyph" aria-hidden="true">⚠</span><span class="msg">conflict · Final Fantasy VII (USA) (Disc 1).7z</span></li>
+          <li class="log-line" data-kind="error"><span class="ts">[12:05:23]</span><span class="glyph" aria-hidden="true">✕</span><span class="msg">error · Metal Gear Solid (USA) (Disc 1).zip</span></li>
+          <li class="log-line" data-kind="wait"><span class="ts">[12:05:24]</span><span class="glyph" aria-hidden="true">…</span><span class="msg">awaiting next engine event · 1,039 files queued</span></li>
+        </ul>
+        <div class="feed-foot">
+          <p class="note">Last event 12:05:24 · engine running · 4 workers</p>
+          <button class="btn btn-ghost btn-sm" type="button">Open full log</button>
+        </div>
+      </section>
+
+      <aside class="panel" aria-labelledby="att-title">
+        <div class="panel-head">
+          <h2 id="att-title">Needs attention</h2>
+          <span class="count">2 open</span>
+          <div class="head-right">
+            <span class="tag tag-idle"><span aria-hidden="true">✓</span> 7 resolved</span>
+          </div>
+        </div>
+        <div class="attention-body">
+          <article class="issue" data-state="conflict">
+            <div class="issue-head">
+              <span class="tag tag-warn"><span aria-hidden="true">⚠</span> Conflict</span>
+              <span class="meta">TheGamesDB · 91%</span>
+              <span class="when">12:05:21</span>
+            </div>
+            <h3>Final Fantasy VII (USA) (Disc 1).7z</h3>
+            <p class="issue-reason">Target file already exists in the destination folder. <span class="prop">→ Final Fantasy VII (USA) (1997).7z</span></p>
+            <div class="issue-actions">
+              <button class="btn btn-sm btn-amber" type="button">Move existing &amp; rename</button>
+              <button class="btn btn-sm btn-ghost" type="button">Skip this file</button>
+            </div>
+          </article>
+
+          <article class="issue" data-state="error">
+            <div class="issue-head">
+              <span class="tag tag-err"><span aria-hidden="true">✕</span> Failed</span>
+              <span class="meta">TheGamesDB · 81% · attempt 1 of 3</span>
+              <span class="when">12:05:23</span>
+            </div>
+            <h3>Metal Gear Solid (USA) (Disc 1).zip</h3>
+            <p class="issue-reason">File is locked by another process. <span class="prop">→ Metal Gear Solid (USA) (1998).zip</span></p>
+            <div class="issue-actions">
+              <button class="btn btn-sm btn-primary" type="button">Retry now</button>
+              <button class="btn btn-sm btn-ghost" type="button">Skip this file</button>
+            </div>
+          </article>
+
+        </div>
+        <div class="attention-foot">
+          <p>Nothing else needs attention</p>
+          <div class="state-key">
+            <span><span class="g-ok" aria-hidden="true">✓</span> Ready</span>
+            <span><span class="g-idle" aria-hidden="true">›</span> Pending</span>
+            <span><span class="g-warn" aria-hidden="true">⚠</span> Conflict</span>
+            <span><span class="g-err" aria-hidden="true">✕</span> Failed</span>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </main>
+</div>
+
+<footer class="caption-band">
+  <p><strong>07 · Operations panel</strong> — Answers "how is the run going and how much quota is left" at a glance, but it pushes the actual rename task below the fold.</p>
+  <p class="meta">Nexus ROMs · interface directions</p>
+</footer>
+
+<script>
+  (function () {
+    var toggle = document.getElementById('feed-toggle');
+    var state = document.getElementById('feed-state');
+    var stateText = document.getElementById('feed-state-text');
+    var list = document.getElementById('feed-list');
+    if (!toggle || !state || !stateText || !list) { return; }
+    toggle.addEventListener('click', function () {
+      var paused = toggle.getAttribute('aria-pressed') === 'true';
+      toggle.setAttribute('aria-pressed', paused ? 'false' : 'true');
+      toggle.textContent = paused ? 'Pause feed' : 'Resume feed';
+      state.setAttribute('data-paused', paused ? 'false' : 'true');
+      stateText.textContent = paused ? 'Live' : 'Paused';
+      list.setAttribute('data-paused', paused ? 'false' : 'true');
+    });
+  })();
+</script>
+</body>
+</html>

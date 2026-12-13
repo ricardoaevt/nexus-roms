@@ -1,0 +1,849 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nexus ROMs — 06 Side-by-side review</title>
+<style>
+  /* ---------------------------------------------------------------------
+     Direction 06 · Side-by-side review
+     Palette: the base tokens come from design/system.md. This direction
+     promotes three of them to explicit diff states and cools the panel ink
+     so the two panes read apart:
+       --warning #fbbf24 -> --change    (added / corrected tokens, amber)
+       --success #2dd4bf -> --accepted  (accepted / renamed rows, green)
+       --error   #fb7185 -> --conflict  (conflicts and failures, red)
+     --focus-ring is new: the source styles no focus state and this
+     direction must keep focus visually distinct from the amber highlight.
+     --------------------------------------------------------------------- */
+  :root {
+    --bg-deep: #020617;
+    --bg-surface: #0f172a;
+    --bg-diff: #0a1120;
+    --primary: #5eead4;
+    --primary-glow: rgba(94, 234, 212, 0.4);
+    --text-primary: #f8fafc;
+    --text-secondary: #94a3b8;
+    --text-muted: #64748b;
+    --change: #fbbf24;
+    --accepted: #2dd4bf;
+    --conflict: #fb7185;
+    --focus-ring: #38bdf8;
+    --glass-bg: rgba(15, 23, 42, 0.65);
+    --glass-border: rgba(255, 255, 255, 0.08);
+    --control-border: rgba(255, 255, 255, 0.36);
+    --dim-name: #7f8da3;
+    --rule: rgba(255, 255, 255, 0.36);
+    --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    width: 1440px;
+    font-family: var(--font-sans);
+    background: var(--bg-deep);
+    background-image:
+      radial-gradient(circle at 0% 0%, rgba(94, 234, 212, 0.05) 0%, transparent 40%),
+      radial-gradient(circle at 100% 100%, rgba(139, 92, 246, 0.07) 0%, transparent 40%);
+    color: var(--text-primary);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  button, input { font-family: inherit; }
+  button { cursor: pointer; }
+  .mono { font-family: var(--font-mono); }
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+  :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: 6px; }
+
+  .app { display: flex; flex-direction: column; height: 856px; overflow: hidden; }
+
+  /* ---------------- Top bar ---------------- */
+  .topbar {
+    display: flex; align-items: center; gap: 32px;
+    padding: 10px 24px;
+    background: var(--glass-bg);
+    backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--glass-border);
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand-mark {
+    width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center;
+    background: linear-gradient(135deg, rgba(94, 234, 212, 0.22), rgba(139, 92, 246, 0.22));
+    border: 1px solid rgba(94, 234, 212, 0.2);
+    filter: drop-shadow(0 0 10px var(--primary-glow));
+  }
+  .brand-name { font-size: 1rem; font-weight: 700; letter-spacing: -0.01em; line-height: 1.2; }
+  .brand-sub { font-size: 0.68rem; color: var(--text-secondary); line-height: 1.2; }
+  .tabs { display: flex; gap: 4px; background: rgba(0, 0, 0, 0.35); padding: 4px; border-radius: 12px; border: 1px solid var(--glass-border); }
+  .tab {
+    padding: 6px 16px; border-radius: 9px; border: none; background: transparent;
+    color: var(--text-secondary); font-size: 0.85rem; font-weight: 600;
+    transition: background 0.2s cubic-bezier(0.4, 0, 0.2, 1), color 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .tab:hover { color: var(--text-primary); background: rgba(255, 255, 255, 0.05); }
+  .tab[aria-current="page"] { background: rgba(94, 234, 212, 0.12); color: var(--primary); box-shadow: inset 0 0 0 1px rgba(94, 234, 212, 0.2); }
+  .topbar-right { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+  .status-pill {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 5px 14px; border-radius: 9999px; font-size: 0.78rem; font-weight: 600;
+    background: rgba(45, 212, 191, 0.1); border: 1px solid rgba(45, 212, 191, 0.3); color: var(--accepted);
+  }
+  .status-pill .sep { color: var(--dim-name); font-weight: 400; }
+  .pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--accepted); box-shadow: 0 0 8px var(--accepted); animation: pulse 1.8s ease-in-out infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+  /* ---------------- Review summary ---------------- */
+  .summary {
+    display: flex; align-items: center; gap: 26px;
+    padding: 12px 24px;
+    border-bottom: 1px solid var(--glass-border);
+    background: rgba(2, 6, 23, 0.4);
+  }
+  .summary-lead { flex: none; min-width: 224px; }
+  .summary-title { font-size: 1.05rem; font-weight: 700; line-height: 1.2; }
+  .summary-sub { font-size: 0.72rem; color: var(--text-secondary); margin-top: 2px; }
+  .progress { margin-top: 7px; height: 5px; border-radius: 9999px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+  .progress > span { display: block; height: 100%; width: 67%; border-radius: 9999px; background: linear-gradient(90deg, var(--primary), var(--accepted)); }
+  .tiles { display: flex; gap: 8px; list-style: none; }
+  .tile {
+    display: flex; align-items: center; gap: 9px;
+    padding: 6px 12px; border-radius: 11px;
+    background: rgba(255, 255, 255, 0.04); border: 1px solid var(--glass-border);
+  }
+  .tile-ico { font-size: 0.9rem; line-height: 1; }
+  .tile-val { font-family: var(--font-mono); font-size: 1.05rem; font-weight: 700; line-height: 1; }
+  .tile-name { font-size: 0.72rem; color: var(--text-secondary); font-weight: 600; }
+  .tile[data-tone="pending"] .tile-ico, .tile[data-tone="pending"] .tile-val { color: var(--text-primary); }
+  .tile[data-tone="accepted"] { border-color: rgba(45, 212, 191, 0.3); background: rgba(45, 212, 191, 0.08); }
+  .tile[data-tone="accepted"] .tile-ico, .tile[data-tone="accepted"] .tile-val { color: var(--accepted); }
+  .tile[data-tone="rejected"] .tile-ico { color: #cbd5e1; }
+  .tile[data-tone="conflict"] { border-color: rgba(251, 113, 133, 0.32); background: rgba(251, 113, 133, 0.08); }
+  .tile[data-tone="conflict"] .tile-ico, .tile[data-tone="conflict"] .tile-val { color: var(--conflict); }
+  .tile[data-tone="failed"] { border-color: rgba(251, 113, 133, 0.32); background: rgba(251, 113, 133, 0.12); }
+  .tile[data-tone="failed"] .tile-ico, .tile[data-tone="failed"] .tile-val { color: var(--conflict); }
+  .summary-right { margin-left: auto; text-align: right; }
+  .mini { display: flex; gap: 10px; justify-content: flex-end; font-size: 0.68rem; line-height: 1.7; }
+  .mini-k { color: var(--dim-name); text-transform: uppercase; letter-spacing: 0.08em; font-weight: 700; }
+  .mini-v { color: var(--text-secondary); }
+
+  /* ---------------- Main surface ---------------- */
+  main { flex: 1; display: flex; flex-direction: column; min-height: 0; padding: 14px 24px 0; gap: 12px; }
+  .surface {
+    flex: 1; display: flex; flex-direction: column; min-height: 0;
+    background: var(--glass-bg); border: 1px solid var(--glass-border);
+    border-radius: 18px; box-shadow: inset 0 1px 1px 0 rgba(255, 255, 255, 0.05); overflow: hidden;
+  }
+  .surface-head {
+    display: flex; align-items: center; gap: 18px;
+    padding: 10px 18px; border-bottom: 1px solid var(--glass-border);
+  }
+  .surface-title { font-size: 0.95rem; font-weight: 700; display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+  .surface-title::before { content: ""; width: 4px; height: 16px; background: var(--primary); border-radius: 4px; }
+  .surface-count { font-size: 0.74rem; color: var(--text-secondary); white-space: nowrap; }
+  .legend { display: flex; align-items: center; gap: 13px; font-size: 0.7rem; color: var(--text-secondary); }
+  .lg { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .lg-mark { font-family: var(--font-mono); font-weight: 700; line-height: 1; }
+  .lg-add { color: var(--change); }
+  .lg-fix { color: var(--change); }
+  .lg-del { color: var(--dim-name); }
+  .lg-acc { color: var(--accepted); }
+  .lg-con { color: var(--conflict); }
+  .lg-sep { width: 1px; height: 16px; background: var(--control-border); }
+  .search {
+    margin-left: auto; display: flex; align-items: center; gap: 8px; flex: none; width: 230px;
+    background: rgba(0, 0, 0, 0.35); border: 1px solid var(--control-border); border-radius: 10px; padding: 5px 10px;
+  }
+  .search input { flex: 1; min-width: 0; background: transparent; border: none; color: var(--text-primary); font-size: 0.78rem; }
+  .search input::placeholder { color: var(--text-secondary); }
+  .search input:focus { outline: none; }
+  .search:focus-within { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+
+  /* ---------------- Diff grid ---------------- */
+  .table-wrap { flex: 1; overflow: auto; min-height: 0; background: var(--bg-diff); }
+  table.diff { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  .diff thead th {
+    position: sticky; top: 0; z-index: 2; text-align: left;
+    padding: 8px 10px; background: #0c1526;
+    color: var(--text-secondary); font-size: 0.68rem; font-weight: 700;
+    letter-spacing: 0.08em; text-transform: uppercase;
+    border-bottom: 1px solid var(--control-border);
+  }
+  .diff thead th.pane-orig { color: var(--dim-name); }
+  .diff thead th.pane-prop { color: var(--primary); border-left: 1px solid var(--rule); }
+  .diff tbody td, .diff tbody th[scope="row"] {
+    text-align: left; vertical-align: middle; padding: 7px 10px; line-height: 1.35;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    font-size: 0.78rem; font-weight: 400;
+  }
+  .diff tbody th[scope="row"].pane-orig { background: rgba(2, 6, 23, 0.55); color: var(--dim-name); }
+  .diff tbody td.pane-prop { background: rgba(94, 234, 212, 0.035); border-left: 1px solid var(--rule); color: var(--text-primary); }
+  .fname { font-family: var(--font-mono); font-size: 0.72rem; line-height: 1.35; overflow-wrap: anywhere; }
+  .tok-add {
+    color: var(--change); background: rgba(251, 191, 36, 0.13);
+    border: 1px solid rgba(251, 191, 36, 0.38); border-radius: 5px; padding: 0 4px; white-space: nowrap;
+  }
+  .tok-del { color: var(--dim-name); text-decoration: line-through; text-decoration-color: rgba(148, 163, 184, 0.7); white-space: nowrap; }
+  .chg {
+    display: inline-block; font-size: 0.66rem; font-weight: 600; line-height: 1.35;
+    padding: 0 7px; border-radius: 9999px; border: 1px solid transparent;
+    margin: 0 4px 2px 0; white-space: nowrap; vertical-align: middle;
+  }
+  .chg-add { color: var(--change); background: rgba(251, 191, 36, 0.1); border-color: rgba(251, 191, 36, 0.32); }
+  .chg-del { color: var(--dim-name); background: rgba(255, 255, 255, 0.04); border-color: var(--glass-border); text-decoration: line-through; }
+  .src-platform { color: var(--dim-name); }
+  .src-provider { color: var(--text-secondary); }
+  .src-conf { font-family: var(--font-mono); color: var(--text-primary); }
+  .src-conf.low { color: var(--change); }
+  .src-sep { margin: 0 4px; color: var(--dim-name); }
+  .cell-src { font-size: 0.68rem; white-space: nowrap; }
+
+  .state {
+    display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+    font-size: 0.7rem; font-weight: 600; line-height: 1.25; padding: 1px 9px; border-radius: 9999px;
+    border: 1px solid transparent;
+  }
+  .state-pending { color: #e2e8f0; background: rgba(255, 255, 255, 0.07); border-color: var(--control-border); }
+  .state-accepted { color: var(--accepted); background: rgba(45, 212, 191, 0.13); border-color: rgba(45, 212, 191, 0.4); }
+  .state-rejected { color: #cbd5e1; background: rgba(255, 255, 255, 0.05); border-color: var(--control-border); }
+  .state-skipped { color: #cbd5e1; background: rgba(255, 255, 255, 0.05); border-color: var(--control-border); }
+  .state-conflict { color: var(--conflict); background: rgba(251, 113, 133, 0.13); border-color: rgba(251, 113, 133, 0.42); }
+  .state-failed { color: var(--conflict); background: rgba(251, 113, 133, 0.18); border-color: rgba(251, 113, 133, 0.5); }
+  .state-renamed { color: var(--accepted); background: rgba(45, 212, 191, 0.18); border-color: rgba(45, 212, 191, 0.5); }
+
+  .cell-dec { display: flex; align-items: center; gap: 5px; }
+  .btn-dec {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 0.7rem; font-weight: 600; line-height: 1.2; padding: 3px 6px; border-radius: 8px;
+    border: 1px solid var(--control-border); background: rgba(255, 255, 255, 0.05); color: var(--text-secondary);
+    transition: background 0.2s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.2s cubic-bezier(0.4, 0, 0.2, 1), color 0.2s;
+  }
+  .btn-dec:hover { background: rgba(255, 255, 255, 0.11); color: var(--text-primary); }
+  .btn-accept[aria-pressed="true"] { background: rgba(45, 212, 191, 0.16); border-color: rgba(45, 212, 191, 0.55); color: var(--accepted); }
+  .btn-reject[aria-pressed="true"] { background: rgba(148, 163, 184, 0.16); border-color: rgba(148, 163, 184, 0.5); color: #e2e8f0; }
+  .btn-dec[aria-disabled="true"] { opacity: 0.42; cursor: not-allowed; }
+  .btn-dec[aria-disabled="true"]:hover { background: rgba(255, 255, 255, 0.05); color: var(--text-secondary); }
+  kbd {
+    font-family: var(--font-mono); font-size: 0.62rem; line-height: 1; padding: 2px 4px;
+    border-radius: 5px; border: 1px solid rgba(255, 255, 255, 0.22); background: rgba(0, 0, 0, 0.45); color: #8fa0b8;
+  }
+  .reason { margin-top: 4px; font-size: 0.7rem; line-height: 1.45; }
+  .reason-conflict, .reason-error { color: var(--conflict); }
+  .btn-retry {
+    font-size: 0.68rem; font-weight: 600; padding: 2px 9px; border-radius: 7px; margin-left: 6px;
+    border: 1px solid var(--control-border); background: rgba(255, 255, 255, 0.05); color: var(--text-primary);
+  }
+  .btn-retry:hover { background: rgba(255, 255, 255, 0.11); }
+
+  /* Row states */
+  .diff tbody tr[data-state="accepted"] > td.pane-prop { background: rgba(45, 212, 191, 0.08); }
+  .diff tbody tr[data-state="accepted"] > th[scope="row"] { box-shadow: inset 3px 0 0 var(--accepted); }
+  .diff tbody tr[data-state="renamed"] > td.pane-prop { background: rgba(45, 212, 191, 0.1); }
+  .diff tbody tr[data-state="renamed"] > th[scope="row"] { box-shadow: inset 3px 0 0 var(--accepted); }
+  .diff tbody tr[data-state="rejected"] > th[scope="row"] { box-shadow: inset 3px 0 0 rgba(148, 163, 184, 0.6); }
+  .diff tbody tr[data-state="rejected"] > td.pane-prop { background: rgba(2, 6, 23, 0.35); color: var(--text-secondary); }
+  .diff tbody tr[data-state="skipped"] > th[scope="row"] { box-shadow: inset 3px 0 0 rgba(148, 163, 184, 0.6); }
+  .diff tbody tr[data-state="skipped"] > td.pane-prop { background: rgba(2, 6, 23, 0.35); color: var(--text-secondary); }
+  .diff tbody tr[data-flag="conflict"] > td,
+  .diff tbody tr[data-flag="conflict"] > th[scope="row"] { background: rgba(251, 113, 133, 0.07); }
+  .diff tbody tr[data-flag="conflict"] > th[scope="row"] { box-shadow: inset 3px 0 0 var(--conflict); }
+  .diff tbody tr[data-flag="error"] > td,
+  .diff tbody tr[data-flag="error"] > th[scope="row"] { background: rgba(251, 113, 133, 0.12); }
+  .diff tbody tr[data-flag="error"] > th[scope="row"] { box-shadow: inset 3px 0 0 var(--conflict); }
+  .diff tbody tr:hover > td, .diff tbody tr:hover > th[scope="row"] { filter: brightness(1.14); }
+
+  /* ---------------- Apply bar ---------------- */
+  .apply-bar {
+    flex: none; display: flex; align-items: center; gap: 18px;
+    padding: 10px 24px 12px; border-top: 1px solid var(--glass-border); background: rgba(2, 6, 23, 0.55);
+  }
+  .apply-note { font-size: 0.8rem; font-weight: 600; color: var(--text-primary); }
+  .apply-dest { font-size: 0.68rem; color: var(--text-secondary); margin-top: 2px; }
+  .apply-actions { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px; padding: 8px 18px; border-radius: 12px;
+    font-weight: 700; font-size: 0.85rem; border: 1px solid transparent;
+    transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275), box-shadow 0.2s, background 0.2s;
+  }
+  .btn-primary { background: linear-gradient(135deg, var(--primary), var(--accepted)); color: var(--bg-deep); box-shadow: 0 8px 20px -6px var(--primary-glow); }
+  .btn-primary:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 12px 24px -6px var(--primary-glow); }
+  .btn-ghost { background: rgba(255, 255, 255, 0.05); color: var(--text-primary); border-color: var(--control-border); }
+  .btn-ghost:hover:not(:disabled) { background: rgba(255, 255, 255, 0.11); }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  /* ---------------- Caption band ---------------- */
+  .caption-band {
+    display:flex; justify-content:space-between; align-items:center; gap:16px; padding:11px 24px; border-top:1px solid rgba(255,255,255,0.08); background:rgba(2,6,23,0.92); font-size:0.74rem; color:#94a3b8;
+  }
+  .caption-band strong { color:#f8fafc; font-weight:700; }
+  .caption-band .meta { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:0.66rem; color:#64748b; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+</style>
+<script>
+(function () {
+  function boot() {
+    var rows = Array.prototype.slice.call(document.querySelectorAll('.diff tbody tr'));
+    var live = document.getElementById('live');
+    var applyBtn = document.getElementById('apply-btn');
+    var applyNote = document.getElementById('apply-note');
+    var undoBtn = document.getElementById('undo-btn');
+    var search = document.getElementById('search');
+    var history = [];
+    var applied = false;
+
+    var LABELS = { pending: 'Pending', accepted: 'Accepted', rejected: 'Rejected', skipped: 'Skipped', conflict: 'Conflict', failed: 'Failed', renamed: 'Renamed' };
+    var ICONS = { pending: '○', accepted: '✓', rejected: '⊘', skipped: '⊘', conflict: '⚠', failed: '✕', renamed: '✓' };
+    var TILES = ['pending', 'accepted', 'rejected', 'conflict', 'failed'];
+
+    function announce(msg) { if (live) { live.textContent = msg; } }
+    function name(row) { return row.getAttribute('data-name') || 'this file'; }
+
+    function paint(row) {
+      var state = row.getAttribute('data-state');
+      var decision = row.getAttribute('data-decision');
+      var badge = row.querySelector('.state');
+      if (badge) {
+        badge.className = 'state state-' + state;
+        badge.querySelector('.state-ico').textContent = ICONS[state] || '○';
+        badge.querySelector('.state-text').textContent = LABELS[state] || state;
+      }
+      var accept = row.querySelector('.btn-accept');
+      var reject = row.querySelector('.btn-reject');
+      if (accept) { accept.setAttribute('aria-pressed', decision === 'accepted' ? 'true' : 'false'); }
+      if (reject) { reject.setAttribute('aria-pressed', decision === 'rejected' ? 'true' : 'false'); }
+    }
+
+    function counts() {
+      var c = { pending: 0, accepted: 0, rejected: 0, conflict: 0, failed: 0 };
+      rows.forEach(function (row) {
+        var s = row.getAttribute('data-state');
+        var flag = row.getAttribute('data-flag');
+        if (flag === 'conflict') { c.conflict += 1; }
+        else if (flag === 'error') { c.failed += 1; }
+        else if (s === 'pending') { c.pending += 1; }
+        else if (s === 'accepted' || s === 'renamed') { c.accepted += 1; }
+        else if (s === 'rejected' || s === 'skipped') { c.rejected += 1; }
+      });
+      return c;
+    }
+
+    function refresh() {
+      var c = counts();
+      TILES.forEach(function (k) {
+        var el = document.querySelector('[data-tile="' + k + '"] .tile-val');
+        if (el) { el.textContent = c[k]; }
+      });
+      var bits = [c.accepted + ' accepted', c.pending + ' pending'];
+      if (c.rejected) { bits.push(c.rejected + ' rejected'); }
+      if (c.conflict) { bits.push(c.conflict + ' conflict skipped'); }
+      if (c.failed) { bits.push(c.failed + ' failed'); }
+      applyNote.textContent = bits.join(' · ');
+      if (!applied) {
+        applyBtn.textContent = 'Apply ' + c.accepted + (c.accepted === 1 ? ' rename' : ' renames');
+        applyBtn.disabled = c.accepted === 0;
+      }
+      undoBtn.disabled = history.length === 0;
+    }
+
+    function decide(row, decision) {
+      var btn = row.querySelector(decision === 'accepted' ? '.btn-accept' : '.btn-reject');
+      if (btn && btn.getAttribute('aria-disabled') === 'true') {
+        announce(name(row) + ': ' + (row.getAttribute('data-blocked') || 'this action is unavailable') + '.');
+        return;
+      }
+      var previousState = row.getAttribute('data-state');
+      var previousDecision = row.getAttribute('data-decision');
+      history.push({ row: row, state: previousState, decision: previousDecision });
+      row.setAttribute('data-decision', decision);
+      var flagged = row.getAttribute('data-flag');
+      if (flagged) { row.setAttribute('data-state', 'skipped'); }
+      else { row.setAttribute('data-state', decision === 'accepted' ? 'accepted' : 'rejected'); }
+      paint(row);
+      refresh();
+      announce((decision === 'accepted' ? 'Accepted: ' : 'Rejected: ') + name(row));
+    }
+
+    rows.forEach(function (row) {
+      var accept = row.querySelector('.btn-accept');
+      var reject = row.querySelector('.btn-reject');
+      if (accept) { accept.addEventListener('click', function () { decide(row, 'accepted'); }); }
+      if (reject) { reject.addEventListener('click', function () { decide(row, 'rejected'); }); }
+      paint(row);
+    });
+
+    undoBtn.addEventListener('click', function () {
+      var last = history.pop();
+      if (!last) { return; }
+      last.row.setAttribute('data-state', last.state);
+      last.row.setAttribute('data-decision', last.decision);
+      paint(last.row);
+      refresh();
+      announce('Undone: ' + name(last.row));
+    });
+
+    applyBtn.addEventListener('click', function () {
+      var c = counts();
+      if (!c.accepted) { announce('No accepted renames to apply.'); return; }
+      rows.forEach(function (row) {
+        if (row.getAttribute('data-decision') === 'accepted') {
+          row.setAttribute('data-state', 'renamed');
+          paint(row);
+        }
+      });
+      applied = true;
+      applyBtn.textContent = '✓ ' + c.accepted + (c.accepted === 1 ? ' rename applied' : ' renames applied');
+      applyBtn.disabled = true;
+      announce(c.accepted + ' renames applied. ' + c.conflict + ' conflict skipped, ' + c.failed + ' failed, left untouched.');
+    });
+
+    if (search) {
+      search.addEventListener('input', function () {
+        var q = search.value.trim().toLowerCase();
+        rows.forEach(function (row) {
+          var hay = (row.getAttribute('data-name') + ' ' + row.textContent).toLowerCase();
+          row.hidden = q !== '' && hay.indexOf(q) === -1;
+        });
+      });
+    }
+
+    document.addEventListener('keydown', function (e) {
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) { return; }
+      var tag = (e.target && e.target.tagName ? e.target.tagName : '').toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select') { return; }
+      var key = (e.key || '').toLowerCase();
+      if (key !== 'a' && key !== 'r') { return; }
+      var row = (e.target && e.target.closest) ? e.target.closest('tr') : null;
+      if (!row || row.hidden) {
+        row = rows.filter(function (r) { return !r.hidden && r.getAttribute('data-state') === 'pending'; })[0] || null;
+      }
+      if (!row) { announce('No pending proposal left to decide.'); return; }
+      e.preventDefault();
+      decide(row, key === 'a' ? 'accepted' : 'rejected');
+    });
+
+    refresh();
+  }
+  if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', boot); } else { boot(); }
+})();
+</script>
+</head>
+<body>
+<div class="app">
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5eead4" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 2 7l10 5 10-5-10-5Z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></svg>
+      </span>
+      <div>
+        <p class="brand-name">Nexus ROMs</p>
+        <p class="brand-sub">Identification engine</p>
+      </div>
+    </div>
+    <nav class="tabs" aria-label="Primary">
+      <button class="tab" type="button">Scan</button>
+      <button class="tab" type="button" aria-current="page">Results</button>
+      <button class="tab" type="button">Settings</button>
+    </nav>
+    <div class="topbar-right">
+      <span class="status-pill"><span class="pulse" aria-hidden="true"></span>Scan in progress<span class="sep">·</span>4.2 files/s</span>
+    </div>
+  </header>
+
+  <section class="summary" aria-labelledby="review-title">
+    <div class="summary-lead">
+      <h1 class="summary-title" id="review-title">Rename review</h1>
+      <p class="summary-sub">2,048 files in library · 8 processed · 67% complete</p>
+      <div class="progress" role="img" aria-label="Scan progress: 67% complete, 8 of 2,048 files processed">
+        <span></span>
+      </div>
+    </div>
+    <ul class="tiles">
+      <li class="tile" data-tile="pending" data-tone="pending">
+        <span class="tile-ico" aria-hidden="true">○</span>
+        <span class="tile-val">6</span>
+        <span class="tile-name">Pending</span>
+      </li>
+      <li class="tile" data-tile="accepted" data-tone="accepted">
+        <span class="tile-ico" aria-hidden="true">✓</span>
+        <span class="tile-val">3</span>
+        <span class="tile-name">Accepted</span>
+      </li>
+      <li class="tile" data-tile="rejected" data-tone="rejected">
+        <span class="tile-ico" aria-hidden="true">⊘</span>
+        <span class="tile-val">1</span>
+        <span class="tile-name">Rejected</span>
+      </li>
+      <li class="tile" data-tile="conflict" data-tone="conflict">
+        <span class="tile-ico" aria-hidden="true">⚠</span>
+        <span class="tile-val">1</span>
+        <span class="tile-name">Conflicts</span>
+      </li>
+      <li class="tile" data-tile="failed" data-tone="failed">
+        <span class="tile-ico" aria-hidden="true">✕</span>
+        <span class="tile-val">1</span>
+        <span class="tile-name">Failed</span>
+      </li>
+    </ul>
+    <div class="summary-right">
+      <p class="mini"><span class="mini-k">Template</span><span class="mini-v mono">{Name} ({Region}) ({Year})</span></p>
+      <p class="mini"><span class="mini-k">Quota</span><span class="mini-v mono">ScreenScraper 148/200 · TheGamesDB 62/1,000</span></p>
+      <p class="mini"><span class="mini-k">Throughput</span><span class="mini-v mono">4.2 files/s · 4 workers</span></p>
+    </div>
+  </section>
+
+  <main>
+    <section class="surface" aria-labelledby="diff-title">
+      <div class="surface-head">
+        <h2 class="surface-title" id="diff-title">Proposed renames</h2>
+        <span class="surface-count">12 of 2,048 files</span>
+        <p class="legend">
+          <span class="lg"><span class="lg-mark lg-add" aria-hidden="true">+</span> added token</span>
+          <span class="lg"><span class="lg-mark lg-fix" aria-hidden="true">✓</span> corrected token</span>
+          <span class="lg"><span class="lg-mark lg-del" aria-hidden="true">−</span> removed token</span>
+          <span class="lg-sep" aria-hidden="true"></span>
+          <span class="lg"><span class="lg-mark lg-acc" aria-hidden="true">✓</span> accepted</span>
+          <span class="lg"><span class="lg-mark lg-con" aria-hidden="true">⚠</span> conflict</span>
+        </p>
+        <div class="search">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true" style="color:#64748b;flex:none"><path d="m21 21-4.3-4.3"/><circle cx="11" cy="11" r="7"/></svg>
+          <label class="sr-only" for="search">Filter proposals by filename</label>
+          <input type="search" id="search" placeholder="Filter by filename…">
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="diff">
+          <caption class="sr-only">Side-by-side review of every proposed ROM rename: the original filename on the left, the proposed name on the right with the changed tokens highlighted, the change itself, the matching source and the accept or reject decision for each file.</caption>
+          <colgroup>
+            <col style="width:25%">
+            <col style="width:28%">
+            <col style="width:11%">
+            <col style="width:15%">
+            <col style="width:8%">
+            <col style="width:13%">
+          </colgroup>
+          <thead>
+            <tr>
+              <th scope="col" class="pane-orig">Original filename</th>
+              <th scope="col" class="pane-prop">Proposed name</th>
+              <th scope="col">Change</th>
+              <th scope="col">Source</th>
+              <th scope="col">State</th>
+              <th scope="col">Decision</th>
+            </tr>
+          </thead>
+          <tbody>
+
+            <tr data-state="accepted" data-decision="accepted" data-name="Super Mario Bros. (World) [!].nes">
+              <th scope="row" class="pane-orig">
+                <span class="fname">Super Mario Bros. (World) <span class="tok-del"><span class="sr-only">removed </span><span aria-hidden="true">−</span> [!]</span>.nes</span>
+              </th>
+              <td class="pane-prop">
+                <span class="fname">Super Mario Bros. (World) <span class="tok-add"><span class="sr-only">added </span><span aria-hidden="true">+</span> (1985)</span>.nes</span>
+              </td>
+              <td>
+                <span class="chg chg-add"><span class="sr-only">added: </span><span aria-hidden="true">+</span> year</span>
+                <span class="chg chg-del"><span class="sr-only">removed: </span><span aria-hidden="true">−</span> [!]</span>
+              </td>
+              <td class="cell-src"><span class="src-platform">NES</span><span class="src-sep" aria-hidden="true">·</span><span class="src-provider">ScreenScraper</span><span class="src-sep" aria-hidden="true">·</span><span class="src-conf">98%</span></td>
+              <td>
+                <span class="state state-accepted"><span class="state-ico" aria-hidden="true">✓</span><span class="state-text">Accepted</span></span>
+              </td>
+              <td>
+                <span class="cell-dec">
+                  <button class="btn-dec btn-accept" type="button" aria-pressed="true" aria-label="Accept the rename of Super Mario Bros. (World) [!].nes" aria-keyshortcuts="A">Accept<kbd aria-hidden="true">A</kbd></button>
+                  <button class="btn-dec btn-reject" type="button" aria-pressed="false" aria-label="Reject the rename of Super Mario Bros. (World) [!].nes" aria-keyshortcuts="R">Reject<kbd aria-hidden="true">R</kbd></button>
+                </span>
+              </td>
+            </tr>
+
+            <tr data-state="pending" data-decision="none" data-name="Sonic The Hedgehog 2 (USA, Europe).md">
+              <th scope="row" class="pane-orig">
+                <span class="fname">Sonic The Hedgehog 2 (USA, Europe).md</span>
+              </th>
+              <td class="pane-prop">
+                <span class="fname">Sonic The Hedgehog 2 (USA, Europe) <span class="tok-add"><span class="sr-only">added </span><span aria-hidden="true">+</span> (1992)</span>.md</span>
+              </td>
+              <td>
+                <span class="chg chg-add"><span class="sr-only">added: </span><span aria-hidden="true">+</span> year</span>
+              </td>
+              <td class="cell-src"><span class="src-platform">Genesis</span><span class="src-sep" aria-hidden="true">·</span><span class="src-provider">ScreenScraper</span><span class="src-sep" aria-hidden="true">·</span><span class="src-conf">95%</span></td>
+              <td>
+                <span class="state state-pending"><span class="state-ico" aria-hidden="true">○</span><span class="state-text">Pending</span></span>
+              </td>
+              <td>
+                <span class="cell-dec">
+                  <button class="btn-dec btn-accept" type="button" aria-pressed="false" aria-label="Accept the rename of Sonic The Hedgehog 2 (USA, Europe).md" aria-keyshortcuts="A">Accept<kbd aria-hidden="true">A</kbd></button>
+                  <button class="btn-dec btn-reject" type="button" aria-pressed="false" aria-label="Reject the rename of Sonic The Hedgehog 2 (USA, Europe).md" aria-keyshortcuts="R">Reject<kbd aria-hidden="true">R</kbd></button>
+                </span>
+              </td>
+            </tr>
+
+            <tr data-state="conflict" data-flag="conflict" data-decision="none" data-name="Final Fantasy VII (USA) (Disc 1).7z" data-blocked="target file already exists in the destination folder">
+              <th scope="row" class="pane-orig">
+                <span class="fname">Final Fantasy VII (USA) <span class="tok-del"><span class="sr-only">removed </span><span aria-hidden="true">−</span> (Disc 1)</span>.7z</span>
+              </th>
+              <td class="pane-prop">
+                <span class="fname">Final Fantasy VII (USA) <span class="tok-add"><span class="sr-only">added </span><span aria-hidden="true">+</span> (1997)</span>.7z</span>
+                <p class="reason reason-conflict" id="ff7-reason"><span aria-hidden="true">⚠</span> Target file already exists in the destination folder.</p>
+              </td>
+              <td>
+                <span class="chg chg-add"><span class="sr-only">added: </span><span aria-hidden="true">+</span> year</span>
+                <span class="chg chg-del"><span class="sr-only">removed: </span><span aria-hidden="true">−</span> (Disc 1)</span>
+              </td>
+              <td class="cell-src"><span class="src-platform">PlayStation</span><span class="src-sep" aria-hidden="true">·</span><span class="src-provider">TheGamesDB</span><span class="src-sep" aria-hidden="true">·</span><span class="src-conf">91%</span></td>
+              <td>
+                <span class="state state-conflict"><span class="state-ico" aria-hidden="true">⚠</span><span class="state-text">Conflict</span></span>
+              </td>
+              <td>
+                <span class="cell-dec">
+                  <button class="btn-dec btn-accept" type="button" aria-disabled="true" aria-describedby="ff7-reason" aria-label="Accept the rename of Final Fantasy VII (USA) (Disc 1).7z, unavailable because the target file already exists" aria-keyshortcuts="A">Accept<kbd aria-hidden="true">A</kbd></button>
+                  <button class="btn-dec btn-reject" type="button" aria-pressed="false" aria-label="Skip Final Fantasy VII (USA) (Disc 1).7z and keep the original name" aria-keyshortcuts="R">Reject<kbd aria-hidden="true">R</kbd></button>
+                </span>
+              </td>
+            </tr>
+
+            <tr data-state="pending" data-decision="none" data-name="Pokemon - Red Version (USA, Europe) (Rev 1).gb">
+              <th scope="row" class="pane-orig">
+                <span class="fname">Pokemon - Red Version (USA, Europe) <span class="tok-del"><span class="sr-only">removed </span><span aria-hidden="true">−</span> (Rev 1)</span>.gb</span>
+              </th>
+              <td class="pane-prop">
+                <span class="fname"><span class="tok-add"><span class="sr-only">corrected </span><span aria-hidden="true">✓</span> Pokémon</span> - Red Version (USA, Europe) <span class="tok-add"><span class="sr-only">added </span><span aria-hidden="true">+</span> (1996)</span>.gb</span>
+              </td>
+              <td>
+                <span class="chg chg-add"><span class="sr-only">added: </span><span aria-hidden="true">+</span> year</span>
+                <span class="chg chg-add"><span class="sr-only">added: </span><span aria-hidden="true">+</span> title</span>
+                <span class="chg chg-del"><span class="sr-only">removed: </span><span aria-hidden="true">−</span> (Rev 1)</span>
+              </td>
+              <td class="cell-src"><span class="src-platform">Game Boy</span><span class="src-sep" aria-hidden="true">·</span><span class="src-provider">ScreenScraper</span><span class="src-sep" aria-hidden="true">·</span><span class="src-conf">99%</span></td>
+              <td>
+                <span class="state state-pending"><span class="state-ico" aria-hidden="true">○</span><span class="state-text">Pending</span></span>
+              </td>
+              <td>
+                <span class="cell-dec">
+                  <button class="btn-dec btn-accept" type="button" aria-pressed="false" aria-label="Accept the rename of Pokemon - Red Version (USA, Europe) (Rev 1).gb" aria-keyshortcuts="A">Accept<kbd aria-hidden="true">A</kbd></button>
+                  <button class="btn-dec btn-reject" type="button" aria-pressed="false" aria-label="Reject the rename of Pokemon - Red Version (USA, Europe) (Rev 1).gb" aria-keyshortcuts="R">Reject<kbd aria-hidden="true">R</kbd></button>
+                </span>
+              </td>
+            </tr>
+
+            <tr data-state="pending" data-decision="none" data-name="Zelda II - The Adventure of Link (USA).nes">
+              <th scope="row" class="pane-orig">
+                <span class="fname">Zelda II - The Adventure of Link (USA).nes</span>
+              </th>
+              <td class="pane-prop">
+                <span class="fname">Zelda II - The Adventure of Link (USA) <span class="tok-add"><span class="sr-only">added </span><span aria-hidden="true">+</span> (1987)</span>.nes</span>
+              </td>
+              <td>
+                <span class="chg chg-add"><span class="sr-only">added: </span><span aria-hidden="true">+</span> year</span>
+              </td>
+              <td class="cell-src"><span class="src-platform">NES</span><span class="src-sep" aria-hidden="true">·</span><span class="src-provider">ScreenScraper</span><span class="src-sep" aria-hidden="true">·</span><span class="src-conf">97%</span></td>
+              <td>
+                <span class="state state-pending"><span class="state-ico" aria-hidden="true">○</span><span class="state-text">Pending</span></span>
+              </td>
+              <td>
+                <span class="cell-dec">
+                  <button class="btn-dec btn-accept" type="button" aria-pressed="false" aria-label="Accept the rename of Zelda II - The Adventure of Link (USA).nes" aria-keyshortcuts="A">Accept<kbd aria-hidden="true">A</kbd></button>
+                  <button class="btn-dec btn-reject" type="button" aria-pressed="false" aria-label="Reject the rename of Zelda II - The Adventure of Link (USA).nes" aria-keyshortcuts="R">Reject<kbd aria-hidden="true">R</kbd></button>
+                </span>
+              </td>
+            </tr>
+
+            <tr data-state="rejected" data-decision="rejected" data-name="Castlevania - Symphony of the Night (USA) (v1.0).zip">
+              <th scope="row" class="pane-orig">
+                <span class="fname">Castlevania - Symphony of the Night (USA) <span class="tok-del"><span class="sr-only">removed </span><span aria-hidden="true">−</span> (v1.0)</span>.zip</span>
+              </th>
+              <td class="pane-prop">
+                <span class="fname">Castlevania - Symphony of the Night (USA) <span class="tok-add"><span class="sr-only">added </span><span aria-hidden="true">+</span> (1997)</span>.zip</span>
+              </td>
+              <td>
+                <span class="chg chg-add"><span class="sr-only">added: </span><span aria-hidden="true">+</span> year</span>
+                <span class="chg chg-del"><span class="sr-only">removed: </span><span aria-hidden="true">−</span> (v1.0)</span>
+              </td>
+              <td class="cell-src"><span class="src-platform">PlayStation</span><span class="src-sep" aria-hidden="true">·</span><span class="src-provider">TheGamesDB</span><span class="src-sep" aria-hidden="true">·</span><span class="src-conf low">88%</span></td>
+              <td>
+                <span class="state state-rejected"><span class="state-ico" aria-hidden="true">⊘</span><span class="state-text">Rejected</span></span>
+              </td>
+              <td>
+                <span class="cell-dec">
+                  <button class="btn-dec btn-accept" type="button" aria-pressed="false" aria-label="Accept the rename of Castlevania - Symphony of the Night (USA) (v1.0).zip" aria-keyshortcuts="A">Accept<kbd aria-hidden="true">A</kbd></button>
+                  <button class="btn-dec btn-reject" type="button" aria-pressed="true" aria-label="Reject the rename of Castlevania - Symphony of the Night (USA) (v1.0).zip" aria-keyshortcuts="R">Reject<kbd aria-hidden="true">R</kbd></button>
+                </span>
+              </td>
+            </tr>
+
+            <tr data-state="accepted" data-decision="accepted" data-name="Chrono Trigger (USA) (Rev A).sfc">
+              <th scope="row" class="pane-orig">
+                <span class="fname">Chrono Trigger (USA) <span class="tok-del"><span class="sr-only">removed </span><span aria-hidden="true">−</span> (Rev A)</span>.sfc</span>
+              </th>
+              <td class="pane-prop">
+                <span class="fname">Chrono Trigger (USA) <span class="tok-add"><span class="sr-only">added </span><span aria-hidden="true">+</span> (1995)</span>.sfc</span>
+              </td>
+              <td>
+                <span class="chg chg-add"><span class="sr-only">added: </span><span aria-hidden="true">+</span> year</span>
+                <span class="chg chg-del"><span class="sr-only">removed: </span><span aria-hidden="true">−</span> (Rev A)</span>
+              </td>
+              <td class="cell-src"><span class="src-platform">SNES</span><span class="src-sep" aria-hidden="true">·</span><span class="src-provider">ScreenScraper</span><span class="src-sep" aria-hidden="true">·</span><span class="src-conf">96%</span></td>
+              <td>
+                <span class="state state-accepted"><span class="state-ico" aria-hidden="true">✓</span><span class="state-text">Accepted</span></span>
+              </td>
+              <td>
+                <span class="cell-dec">
+                  <button class="btn-dec btn-accept" type="button" aria-pressed="true" aria-label="Accept the rename of Chrono Trigger (USA) (Rev A).sfc" aria-keyshortcuts="A">Accept<kbd aria-hidden="true">A</kbd></button>
+                  <button class="btn-dec btn-reject" type="button" aria-pressed="false" aria-label="Reject the rename of Chrono Trigger (USA) (Rev A).sfc" aria-keyshortcuts="R">Reject<kbd aria-hidden="true">R</kbd></button>
+                </span>
+              </td>
+            </tr>
+
+            <tr data-state="pending" data-decision="none" data-name="Tetris (World) [!].nes">
+              <th scope="row" class="pane-orig">
+                <span class="fname">Tetris (World) <span class="tok-del"><span class="sr-only">removed </span><span aria-hidden="true">−</span> [!]</span>.nes</span>
+              </th>
+              <td class="pane-prop">
+                <span class="fname">Tetris (World) <span class="tok-add"><span class="sr-only">added </span><span aria-hidden="true">+</span> (1989)</span>.nes</span>
+              </td>
+              <td>
+                <span class="chg chg-add"><span class="sr-only">added: </span><span aria-hidden="true">+</span> year</span>
+                <span class="chg chg-del"><span class="sr-only">removed: </span><span aria-hidden="true">−</span> [!]</span>
+              </td>
+              <td class="cell-src"><span class="src-platform">NES</span><span class="src-sep" aria-hidden="true">·</span><span class="src-provider">ScreenScraper</span><span class="src-sep" aria-hidden="true">·</span><span class="src-conf">94%</span></td>
+              <td>
+                <span class="state state-pending"><span class="state-ico" aria-hidden="true">○</span><span class="state-text">Pending</span></span>
+              </td>
+              <td>
+                <span class="cell-dec">
+                  <button class="btn-dec btn-accept" type="button" aria-pressed="false" aria-label="Accept the rename of Tetris (World) [!].nes" aria-keyshortcuts="A">Accept<kbd aria-hidden="true">A</kbd></button>
+                  <button class="btn-dec btn-reject" type="button" aria-pressed="false" aria-label="Reject the rename of Tetris (World) [!].nes" aria-keyshortcuts="R">Reject<kbd aria-hidden="true">R</kbd></button>
+                </span>
+              </td>
+            </tr>
+
+            <tr data-state="pending" data-decision="none" data-name="Mega Man 2 (USA).nes">
+              <th scope="row" class="pane-orig">
+                <span class="fname">Mega Man 2 (USA).nes</span>
+              </th>
+              <td class="pane-prop">
+                <span class="fname">Mega Man 2 (USA) <span class="tok-add"><span class="sr-only">added </span><span aria-hidden="true">+</span> (1988)</span>.nes</span>
+              </td>
+              <td>
+                <span class="chg chg-add"><span class="sr-only">added: </span><span aria-hidden="true">+</span> year</span>
+              </td>
+              <td class="cell-src"><span class="src-platform">NES</span><span class="src-sep" aria-hidden="true">·</span><span class="src-provider">TheGamesDB</span><span class="src-sep" aria-hidden="true">·</span><span class="src-conf low">89%</span></td>
+              <td>
+                <span class="state state-pending"><span class="state-ico" aria-hidden="true">○</span><span class="state-text">Pending</span></span>
+              </td>
+              <td>
+                <span class="cell-dec">
+                  <button class="btn-dec btn-accept" type="button" aria-pressed="false" aria-label="Accept the rename of Mega Man 2 (USA).nes" aria-keyshortcuts="A">Accept<kbd aria-hidden="true">A</kbd></button>
+                  <button class="btn-dec btn-reject" type="button" aria-pressed="false" aria-label="Reject the rename of Mega Man 2 (USA).nes" aria-keyshortcuts="R">Reject<kbd aria-hidden="true">R</kbd></button>
+                </span>
+              </td>
+            </tr>
+
+            <tr data-state="accepted" data-decision="accepted" data-name="Donkey Kong Country 2 (USA) (Rev A).sfc">
+              <th scope="row" class="pane-orig">
+                <span class="fname">Donkey Kong Country 2 (USA) <span class="tok-del"><span class="sr-only">removed </span><span aria-hidden="true">−</span> (Rev A)</span>.sfc</span>
+              </th>
+              <td class="pane-prop">
+                <span class="fname">Donkey Kong Country 2 (USA) <span class="tok-add"><span class="sr-only">added </span><span aria-hidden="true">+</span> (1995)</span>.sfc</span>
+              </td>
+              <td>
+                <span class="chg chg-add"><span class="sr-only">added: </span><span aria-hidden="true">+</span> year</span>
+                <span class="chg chg-del"><span class="sr-only">removed: </span><span aria-hidden="true">−</span> (Rev A)</span>
+              </td>
+              <td class="cell-src"><span class="src-platform">SNES</span><span class="src-sep" aria-hidden="true">·</span><span class="src-provider">ScreenScraper</span><span class="src-sep" aria-hidden="true">·</span><span class="src-conf">97%</span></td>
+              <td>
+                <span class="state state-accepted"><span class="state-ico" aria-hidden="true">✓</span><span class="state-text">Accepted</span></span>
+              </td>
+              <td>
+                <span class="cell-dec">
+                  <button class="btn-dec btn-accept" type="button" aria-pressed="true" aria-label="Accept the rename of Donkey Kong Country 2 (USA) (Rev A).sfc" aria-keyshortcuts="A">Accept<kbd aria-hidden="true">A</kbd></button>
+                  <button class="btn-dec btn-reject" type="button" aria-pressed="false" aria-label="Reject the rename of Donkey Kong Country 2 (USA) (Rev A).sfc" aria-keyshortcuts="R">Reject<kbd aria-hidden="true">R</kbd></button>
+                </span>
+              </td>
+            </tr>
+
+            <tr data-state="pending" data-decision="none" data-name="Street Fighter II Turbo (USA) (Rev B).sfc">
+              <th scope="row" class="pane-orig">
+                <span class="fname">Street Fighter II Turbo (USA) <span class="tok-del"><span class="sr-only">removed </span><span aria-hidden="true">−</span> (Rev B)</span>.sfc</span>
+              </th>
+              <td class="pane-prop">
+                <span class="fname">Street Fighter II Turbo (USA) <span class="tok-add"><span class="sr-only">added </span><span aria-hidden="true">+</span> (1993)</span>.sfc</span>
+              </td>
+              <td>
+                <span class="chg chg-add"><span class="sr-only">added: </span><span aria-hidden="true">+</span> year</span>
+                <span class="chg chg-del"><span class="sr-only">removed: </span><span aria-hidden="true">−</span> (Rev B)</span>
+              </td>
+              <td class="cell-src"><span class="src-platform">SNES</span><span class="src-sep" aria-hidden="true">·</span><span class="src-provider">ScreenScraper</span><span class="src-sep" aria-hidden="true">·</span><span class="src-conf">92%</span></td>
+              <td>
+                <span class="state state-pending"><span class="state-ico" aria-hidden="true">○</span><span class="state-text">Pending</span></span>
+              </td>
+              <td>
+                <span class="cell-dec">
+                  <button class="btn-dec btn-accept" type="button" aria-pressed="false" aria-label="Accept the rename of Street Fighter II Turbo (USA) (Rev B).sfc" aria-keyshortcuts="A">Accept<kbd aria-hidden="true">A</kbd></button>
+                  <button class="btn-dec btn-reject" type="button" aria-pressed="false" aria-label="Reject the rename of Street Fighter II Turbo (USA) (Rev B).sfc" aria-keyshortcuts="R">Reject<kbd aria-hidden="true">R</kbd></button>
+                </span>
+              </td>
+            </tr>
+
+            <tr data-state="failed" data-flag="error" data-decision="none" data-name="Metal Gear Solid (USA) (Disc 1).zip" data-blocked="file is locked by another process">
+              <th scope="row" class="pane-orig">
+                <span class="fname">Metal Gear Solid (USA) <span class="tok-del"><span class="sr-only">removed </span><span aria-hidden="true">−</span> (Disc 1)</span>.zip</span>
+              </th>
+              <td class="pane-prop">
+                <span class="fname">Metal Gear Solid (USA) <span class="tok-add"><span class="sr-only">added </span><span aria-hidden="true">+</span> (1998)</span>.zip</span>
+                <p class="reason reason-error" id="mgs-reason"><span aria-hidden="true">✕</span> File is locked by another process.<button class="btn-retry" type="button" aria-label="Retry identification for Metal Gear Solid (USA) (Disc 1).zip">Retry</button></p>
+              </td>
+              <td>
+                <span class="chg chg-add"><span class="sr-only">added: </span><span aria-hidden="true">+</span> year</span>
+                <span class="chg chg-del"><span class="sr-only">removed: </span><span aria-hidden="true">−</span> (Disc 1)</span>
+              </td>
+              <td class="cell-src"><span class="src-platform">PlayStation</span><span class="src-sep" aria-hidden="true">·</span><span class="src-provider">TheGamesDB</span><span class="src-sep" aria-hidden="true">·</span><span class="src-conf low">81%</span></td>
+              <td>
+                <span class="state state-failed"><span class="state-ico" aria-hidden="true">✕</span><span class="state-text">Failed</span></span>
+              </td>
+              <td>
+                <span class="cell-dec">
+                  <button class="btn-dec btn-accept" type="button" aria-disabled="true" aria-describedby="mgs-reason" aria-label="Accept the rename of Metal Gear Solid (USA) (Disc 1).zip, unavailable because the file is locked by another process" aria-keyshortcuts="A">Accept<kbd aria-hidden="true">A</kbd></button>
+                  <button class="btn-dec btn-reject" type="button" aria-pressed="false" aria-label="Skip Metal Gear Solid (USA) (Disc 1).zip and keep the original name" aria-keyshortcuts="R">Reject<kbd aria-hidden="true">R</kbd></button>
+                </span>
+              </td>
+            </tr>
+
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer class="apply-bar">
+      <div>
+        <p class="apply-note" id="apply-note">3 accepted · 6 pending · 1 rejected · 1 conflict skipped · 1 failed</p>
+        <p class="apply-dest mono">Destination: /home/lenovomint/ROMs/Nintendo · conflicts and locked files are skipped, never overwritten</p>
+      </div>
+      <div class="apply-actions">
+        <button class="btn btn-ghost" id="undo-btn" type="button" disabled>Undo</button>
+        <button class="btn btn-primary" id="apply-btn" type="button">Apply 3 renames</button>
+      </div>
+    </footer>
+  </main>
+
+  <p class="sr-only" id="live" role="status" aria-live="polite"></p>
+</div>
+
+<footer class="caption-band">
+  <p><strong>06 · Side-by-side review</strong> — Turns every rename into an explicit, auditable decision, but it needs both panes wide and is slower than a bulk accept.</p>
+  <p class="meta">Nexus ROMs · interface directions</p>
+</footer>
+</body>
+</html>

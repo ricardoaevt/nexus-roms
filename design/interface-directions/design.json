@@ -1,0 +1,77 @@
+{
+  "title": "Nexus ROMs — interface directions",
+  "brief": "Ten UX/UI-grounded redesign directions for the Nexus ROMs desktop app (Wails + Svelte), each as a self-contained 1440x900 artboard. Direction 01 repairs the interface that already exists; the other nine change the layout or the interaction model, not only the colours.",
+  "feature": "odd/tasks/redesign-interface-directions.md",
+  "artboards": [
+    {
+      "file": "01-legacy-fix.html",
+      "title": "Repair the current design",
+      "tradeoff": "Same dark cyber identity, corrected: non-blocking run state, real type scale, searchable results, and a confirmation sheet before the rename.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "02-rail-inspector.html",
+      "title": "Rail and inspector",
+      "tradeoff": "Best per-item decision support, but the inspector takes 320 px from the table on smaller windows.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "03-command-bar.html",
+      "title": "Command bar",
+      "tradeoff": "Fastest for a keyboard-first expert, but the density and the hidden affordances intimidate a first-time user.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "04-stepper-wizard.html",
+      "title": "Guided steps",
+      "tradeoff": "Lowest cognitive load and the safest rename step, but a power user pays extra clicks and never sees the whole collection at once.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "05-cover-gallery.html",
+      "title": "Cover gallery",
+      "tradeoff": "The most browsable and retro-flavoured direction, but many ROMs have no cover art and comparing names is slower than in a table.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "06-diff-review.html",
+      "title": "Side-by-side review",
+      "tradeoff": "Turns every rename into an explicit, auditable decision, but it needs both panes wide and is slower than a bulk accept.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "07-ops-dashboard.html",
+      "title": "Operations panel",
+      "tradeoff": "Answers \"how is the run going and how much quota is left\" at a glance, but it pushes the actual rename task below the fold.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "08-light-paper.html",
+      "title": "Light and legible",
+      "tradeoff": "Maximum legibility and calm for long sessions, but it drops the gaming identity the current product trades on.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "09-console-first.html",
+      "title": "Console first",
+      "tradeoff": "Strongest retro identity, best live feedback, but long filenames wrap badly and metadata is hard to scan. Phosphor CRT replaces the tokens.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "10-focus-queue.html",
+      "title": "Focus queue",
+      "tradeoff": "The most careful review for hundreds of files, but there is no overview, so triaging a mixed batch is slow.",
+      "width": 1440,
+      "height": 900
+    }
+  ]
+}

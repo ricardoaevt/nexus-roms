@@ -1,0 +1,671 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nexus ROMs — 08 Light and legible</title>
+<style>
+  :root {
+    --paper: #f4f6f8;
+    --surface: #ffffff;
+    --surface-2: #f8fafc;
+    --surface-3: #eef1f5;
+    --rule: #dde2e9;
+    --control-border: #7b8697;
+    --ink: #141a21;
+    --ink-2: #4a5563;
+    --ink-3: #5b6472;
+    --accent: #1d4ed8;
+    --accent-strong: #1e40af;
+    --accent-soft: #eff4ff;
+    --accent-line: #c7d7fe;
+    --ok: #15803d;
+    --ok-soft: #f0fdf4;
+    --ok-line: #bbf7d0;
+    --warn: #92400e;
+    --warn-soft: #fffbeb;
+    --warn-line: #fde68a;
+    --err: #b91c1c;
+    --err-soft: #fef2f2;
+    --err-line: #fecaca;
+    --focus: #141a21;
+    --radius: 12px;
+    --radius-sm: 8px;
+    --ease: cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { background: #020617; }
+  body {
+    width: 1440px;
+    background: #020617;
+    color: var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    font-size: 16px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3 { line-height: 1.25; }
+  button { font-family: inherit; cursor: pointer; }
+  input, select { font-family: inherit; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
+
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: 856px;
+    overflow: hidden;
+    background: var(--paper);
+  }
+  .skip-link {
+    position: absolute; left: 12px; top: -48px; z-index: 30;
+    background: var(--accent); color: #ffffff; padding: 8px 14px; border-radius: var(--radius-sm);
+    font-size: 0.85rem; font-weight: 600; text-decoration: none;
+    transition: top 0.18s var(--ease);
+  }
+  .skip-link:focus { top: 12px; }
+
+  /* ---------- Top bar ---------- */
+  .topbar {
+    flex: none;
+    display: flex; align-items: center; gap: 28px;
+    height: 60px; padding: 0 24px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--rule);
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand-mark {
+    width: 34px; height: 34px; flex: none; border-radius: 10px;
+    display: grid; place-items: center;
+    background: var(--accent-soft); border: 1px solid var(--accent-line); color: var(--accent);
+  }
+  .brand-name { font-size: 1.05rem; font-weight: 700; letter-spacing: -0.01em; line-height: 1.15; }
+  .brand-sub { font-size: 0.78rem; color: var(--ink-3); line-height: 1.2; }
+  .tabs { display: flex; gap: 4px; list-style: none; background: var(--surface-3); padding: 4px; border-radius: 10px; border: 1px solid var(--rule); }
+  .tabs ul { display: flex; gap: 4px; list-style: none; margin: 0; padding: 0; }
+  .tab {
+    padding: 7px 16px; border-radius: 7px; border: none; background: transparent;
+    color: var(--ink-2); font-size: 0.9rem; font-weight: 600;
+    transition: background 0.18s var(--ease), color 0.18s var(--ease);
+  }
+  .tab:hover { color: var(--ink); background: rgba(20, 26, 33, 0.05); }
+  .tab[aria-current="page"] { background: var(--surface); color: var(--accent); box-shadow: 0 1px 2px rgba(20, 26, 33, 0.1); }
+  .topbar-right { margin-left: auto; display: flex; align-items: center; gap: 16px; }
+  .status-pill {
+    display: inline-flex; align-items: center; gap: 9px;
+    padding: 7px 14px; border-radius: 9999px; font-size: 0.85rem; font-weight: 600;
+    background: var(--surface-2); border: 1px solid var(--rule); color: var(--ink-2);
+  }
+  .status-pill .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--warn); flex: none; }
+  .status-pill .dot-label { color: var(--ink); }
+
+  .btn {
+    display: inline-flex; align-items: center; gap: 9px;
+    padding: 9px 18px; border-radius: var(--radius-sm);
+    font-size: 0.9rem; font-weight: 600; border: 1px solid transparent;
+    transition: background 0.18s var(--ease), border-color 0.18s var(--ease), color 0.18s var(--ease);
+  }
+  .btn-primary { background: var(--accent); color: #ffffff; }
+  .btn-primary:hover { background: var(--accent-strong); }
+  .btn-outline { background: var(--surface); color: var(--ink); border-color: var(--control-border); }
+  .btn-outline:hover { background: var(--surface-3); }
+  .btn-quiet { background: transparent; color: var(--ink-2); border-color: transparent; }
+  .btn-quiet:hover { background: var(--surface-3); color: var(--ink); }
+  .btn[disabled] { background: var(--surface-3); color: var(--ink-3); border-color: var(--rule); cursor: not-allowed; }
+
+  /* ---------- Source bar ---------- */
+  .sourcebar {
+    flex: none;
+    display: flex; align-items: flex-end; gap: 28px;
+    padding: 12px 24px 13px;
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--rule);
+  }
+  .field { display: flex; flex-direction: column; gap: 5px; }
+  .field-label { font-size: 0.82rem; font-weight: 600; color: var(--ink-2); }
+  .field-row { display: flex; align-items: center; gap: 8px; }
+  .text-input {
+    display: flex; align-items: center; gap: 9px;
+    background: var(--surface); border: 1px solid var(--control-border); border-radius: var(--radius-sm);
+    padding: 8px 12px; color: var(--ink);
+  }
+  .text-input .mono { font-size: 0.86rem; }
+  .text-input input {
+    flex: 1; min-width: 0; width: 100%;
+    border: none; background: transparent; padding: 0;
+    color: var(--ink); font-size: 0.86rem;
+  }
+  .text-input input:focus { outline: none; }
+  .path-input { width: 430px; }
+  .tpl-input { width: 230px; }
+  .tpl-input .mono { color: var(--accent); font-size: 0.86rem; }
+  .source-note { margin-left: auto; text-align: right; font-size: 0.8rem; color: var(--ink-3); line-height: 1.45; }
+  .source-note strong { color: var(--ink-2); font-weight: 600; }
+
+  /* ---------- Workspace ---------- */
+  main {
+    flex: 1; min-height: 0;
+    display: flex; gap: 16px;
+    padding: 18px 20px 20px;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius);
+  }
+
+  /* Results card */
+  .results { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden; box-shadow: inset 0 -16px 14px -14px rgba(20, 26, 33, 0.22); }
+  .card-head {
+    flex: none;
+    display: flex; align-items: center; gap: 18px;
+    padding: 14px 16px 13px;
+    border-bottom: 1px solid var(--rule);
+  }
+  .card-title { font-size: 1.1rem; font-weight: 700; letter-spacing: -0.01em; }
+  .card-count { font-size: 0.84rem; color: var(--ink-2); }
+  .search-group { margin-left: auto; display: flex; align-items: center; gap: 9px; }
+  .search-group label { font-size: 0.82rem; font-weight: 600; color: var(--ink-2); }
+  .search-box {
+    display: flex; align-items: center; gap: 8px;
+    width: 268px; padding: 8px 12px;
+    background: var(--surface); border: 1px solid var(--control-border); border-radius: var(--radius-sm);
+  }
+  .search-box input {
+    width: 100%; border: none; background: transparent; color: var(--ink);
+    font-size: 0.9rem; padding: 0;
+  }
+  .search-box input::placeholder { color: var(--ink-3); }
+  .search-box input:focus { outline: none; }
+  .search-box:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.16); }
+
+  .filters {
+    flex: none;
+    display: flex; align-items: center; gap: 9px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--rule);
+    background: var(--surface-2);
+  }
+  .chip {
+    display: inline-flex; align-items: baseline; gap: 7px;
+    padding: 6px 13px; border-radius: 9999px;
+    font-size: 0.85rem; font-weight: 600;
+    background: var(--surface); color: var(--ink-2);
+    border: 1px solid var(--control-border);
+    transition: background 0.18s var(--ease), border-color 0.18s var(--ease), color 0.18s var(--ease);
+  }
+  .chip:hover { background: var(--surface-3); color: var(--ink); }
+  .chip .n { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.78rem; color: var(--ink-3); font-weight: 500; }
+  .chip[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-strong); }
+  .chip[aria-pressed="true"] .n { color: var(--accent-strong); }
+  .filters-right { margin-left: auto; display: flex; align-items: center; gap: 9px; }
+  .filters-right label { font-size: 0.82rem; font-weight: 600; color: var(--ink-2); }
+  .select-input {
+    padding: 8px 11px; font-size: 0.85rem; color: var(--ink);
+    background: var(--surface); border: 1px solid var(--control-border); border-radius: var(--radius-sm);
+  }
+
+  .table-wrap { flex: 1; min-height: 0; overflow: auto; }
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 0.9rem; }
+  thead th {
+    position: sticky; top: 0; z-index: 2;
+    text-align: left; padding: 11px 12px;
+    background: var(--surface-3);
+    color: var(--ink-2); font-size: 0.82rem; font-weight: 700;
+    border-bottom: 1px solid var(--rule);
+  }
+  tbody td { padding: 7px 12px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  tbody tr:hover { background: var(--surface-2); }
+  tbody tr[data-state="conflict"] { background: var(--warn-soft); }
+  tbody tr[data-state="error"] { background: var(--err-soft); }
+  .col-select { width: 44px; }
+  .col-platform { width: 104px; }
+  .col-provider { width: 116px; }
+  .col-conf { width: 104px; }
+  .col-state { width: 120px; }
+  .cell-original { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.78rem; color: var(--ink-2); overflow-wrap: break-word; }
+  .cell-proposed { color: var(--accent-strong); font-weight: 600; overflow-wrap: break-word; }
+  .cell-platform { font-weight: 600; color: var(--ink); font-size: 0.86rem; line-height: 1.3; }
+  .cell-sub { display: block; font-size: 0.75rem; color: var(--ink-3); font-weight: 400; margin-top: 1px; line-height: 1.3; }
+  .cell-provider { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.78rem; color: var(--ink-2); }
+  .conf { display: flex; align-items: center; gap: 8px; }
+  .conf-track { width: 44px; height: 6px; border-radius: 9999px; background: var(--surface-3); border: 1px solid var(--rule); overflow: hidden; flex: none; }
+  .conf-fill { display: block; height: 100%; background: var(--accent); }
+  .conf-val { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.8rem; color: var(--ink-2); }
+  .reason { display: block; margin-top: 3px; font-size: 0.76rem; color: var(--err); }
+  .reason.warn { color: var(--warn); }
+  .badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 3px 10px; border-radius: 9999px;
+    font-size: 0.8rem; font-weight: 700; white-space: nowrap;
+    border: 1px solid transparent;
+  }
+  .badge-ok { color: var(--ok); background: var(--ok-soft); border-color: var(--ok-line); }
+  .badge-warn { color: var(--warn); background: var(--warn-soft); border-color: var(--warn-line); }
+  .badge-err { color: var(--err); background: var(--err-soft); border-color: var(--err-line); }
+  input[type="checkbox"] { width: 17px; height: 17px; accent-color: var(--accent); margin: 2px 0 0; }
+  .empty { padding: 36px 20px; text-align: center; }
+  .empty-title { font-size: 1rem; font-weight: 700; }
+  .empty-note { font-size: 0.85rem; color: var(--ink-2); margin-top: 6px; }
+
+  .table-foot {
+    flex: none;
+    display: flex; align-items: center; gap: 16px;
+    padding: 12px 16px;
+    border-top: 1px solid var(--rule);
+    background: var(--surface-2);
+  }
+  .foot-note { font-size: 0.84rem; color: var(--ink-2); }
+  .foot-note strong { color: var(--ink); font-weight: 600; }
+  .foot-actions { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+  .count-badge {
+    display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px;
+    border-radius: 9999px; background: var(--surface-3); color: var(--ink-2);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.76rem; font-weight: 700;
+  }
+
+  /* ---------- Right column ---------- */
+  aside { flex: none; width: 248px; display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow: hidden; }
+  aside > .panel:last-child { flex: 1 1 auto; }
+  .panel { padding: 12px 14px 13px; }
+  .panel-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .panel-title { font-size: 0.95rem; font-weight: 700; }
+  .panel-tag {
+    margin-left: auto; padding: 2px 9px; border-radius: 9999px;
+    font-size: 0.74rem; font-weight: 700; color: var(--warn);
+    background: var(--warn-soft); border: 1px solid var(--warn-line);
+  }
+  .metric-list { display: flex; flex-direction: column; }
+  .metric-row {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+    padding: 4px 0; border-bottom: 1px solid var(--rule);
+    font-size: 0.82rem; color: var(--ink-2);
+  }
+  .metric-row:last-child { border-bottom: none; }
+  .metric-row .mono { font-size: 0.88rem; font-weight: 700; color: var(--ink); }
+  .metric-row .mono.err { color: var(--err); }
+  .panel-note { font-size: 0.78rem; color: var(--ink-3); margin-top: 7px; line-height: 1.4; }
+
+  .quota-row + .quota-row { margin-top: 12px; }
+  .quota-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .quota-name { font-size: 0.88rem; font-weight: 600; }
+  .quota-count { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.8rem; color: var(--ink-2); }
+  .quota-track { height: 8px; border-radius: 9999px; background: var(--surface-3); border: 1px solid var(--rule); overflow: hidden; margin-top: 6px; }
+  .quota-fill { display: block; height: 100%; }
+  .quota-fill.warn { background: var(--warn); }
+  .quota-fill.ok { background: var(--accent); }
+  .quota-note { font-size: 0.78rem; color: var(--ink-3); margin-top: 5px; }
+  .quota-note .tight { color: var(--warn); font-weight: 700; }
+
+  .log-list { list-style: none; display: flex; flex-direction: column; gap: 7px; }
+  .log-list li { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.73rem; color: var(--ink-2); line-height: 1.4; }
+  .log-list .t { color: var(--ink-3); }
+  .log-list .warn { color: var(--warn); font-weight: 700; }
+  .log-list .ok { color: var(--ok); font-weight: 700; }
+
+  /* ---------- Caption band ---------- */
+  .caption-band {
+    display:flex; justify-content:space-between; align-items:center; gap:16px; padding:11px 24px; border-top:1px solid rgba(255,255,255,0.08); background:rgba(2,6,23,0.92); font-size:0.74rem; color:#94a3b8;
+  }
+  .caption-band strong { color:#f8fafc; font-weight:700; }
+  .caption-band .meta { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:0.66rem; color:#64748b; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-delay: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#results-heading">Skip to results</a>
+
+<div class="app">
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 2 7l10 5 10-5-10-5Z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></svg>
+      </span>
+      <div>
+        <p class="brand-name">Nexus ROMs</p>
+        <p class="brand-sub">Identification engine</p>
+      </div>
+    </div>
+    <nav class="tabs" aria-label="Primary">
+      <ul>
+        <li><button class="tab" type="button" aria-current="page">Scan</button></li>
+        <li><button class="tab" type="button">Results</button></li>
+        <li><button class="tab" type="button">Settings</button></li>
+      </ul>
+    </nav>
+    <div class="topbar-right">
+      <span class="status-pill">
+        <span class="dot" aria-hidden="true"></span>
+        <span class="dot-label">System status: Paused</span>
+      </span>
+      <button class="btn btn-primary" type="button">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 3 14 9-14 9V3Z"/></svg>
+        Start engine
+      </button>
+    </div>
+  </header>
+
+  <section class="sourcebar" aria-label="Scan source">
+    <div class="field">
+      <label class="field-label" for="source-folder">Source folder</label>
+      <div class="field-row">
+        <span class="text-input path-input">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:#5b6472;flex:none"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/></svg>
+          <input class="mono" type="text" id="source-folder" value="/home/lenovomint/ROMs/Nintendo" readonly>
+        </span>
+        <button class="btn btn-outline" type="button">Choose folder</button>
+      </div>
+    </div>
+    <div class="field">
+      <label class="field-label" for="naming-template">Naming template</label>
+      <span class="text-input tpl-input">
+        <input class="mono" type="text" id="naming-template" value="{Name} ({Region})" readonly>
+      </span>
+    </div>
+    <p class="source-note">
+      Renaming in place · <strong>4 workers</strong> · <strong>4 requests/s</strong> · <strong>3 attempts</strong> max<br>
+      ScreenScraper and TheGamesDB credentials stored
+    </p>
+  </section>
+
+  <main>
+    <section class="card results" aria-labelledby="results-heading" id="results">
+      <div class="card-head">
+        <h2 class="card-title" id="results-heading">Identified files</h2>
+        <p class="card-count" aria-live="polite"><span id="shown-count">11</span> of 2,048 files shown</p>
+        <div class="search-group">
+          <label for="q">Search</label>
+          <span class="search-box">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:#5b6472;flex:none"><path d="m21 21-4.3-4.3"/><circle cx="11" cy="11" r="7"/></svg>
+            <input type="search" id="q" placeholder="filename, title or platform" autocomplete="off">
+          </span>
+        </div>
+      </div>
+
+      <div class="filters" role="group" aria-label="Filter results by state">
+        <button class="chip" type="button" data-filter="all" aria-pressed="true">All <span class="n">11</span></button>
+        <button class="chip" type="button" data-filter="identified" aria-pressed="false">Identified <span class="n">9</span></button>
+        <button class="chip" type="button" data-filter="conflict" aria-pressed="false">Conflict <span class="n">1</span></button>
+        <button class="chip" type="button" data-filter="error" aria-pressed="false">Failed <span class="n">1</span></button>
+        <button class="chip" type="button" data-filter="renamed" aria-pressed="false">Renamed <span class="n">0</span></button>
+        <div class="filters-right">
+          <label for="sort">Sort</label>
+          <select class="select-input" id="sort">
+            <option>Confidence, high to low</option>
+            <option>Original filename</option>
+            <option>Platform</option>
+            <option>Year</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <caption class="sr-only">Identified ROM files with the original filename, the proposed name, platform, provider, confidence and state.</caption>
+          <thead>
+            <tr>
+              <th scope="col" class="col-select"><input type="checkbox" id="select-all" aria-label="Select every file in the current view"></th>
+              <th scope="col">Original filename</th>
+              <th scope="col">Proposed name</th>
+              <th scope="col" class="col-platform">Platform</th>
+              <th scope="col" class="col-provider">Provider</th>
+              <th scope="col" class="col-conf">Confidence</th>
+              <th scope="col" class="col-state">State</th>
+            </tr>
+          </thead>
+          <tbody id="results-body">
+            <tr data-state="identified" data-search="super mario bros world nes 1985 screenscraper">
+              <td><input type="checkbox" class="row-check" aria-label="Select Super Mario Bros. (World) [!].nes"></td>
+              <td class="cell-original">Super Mario Bros. (World) [!].nes</td>
+              <td class="cell-proposed">Super Mario Bros. (World) (1985).nes</td>
+              <td class="cell-platform">NES<span class="cell-sub">World</span></td>
+              <td class="cell-provider">ScreenScraper</td>
+              <td><span class="conf"><span class="conf-track"><span class="conf-fill" style="width:98%"></span></span><span class="conf-val">98%</span></span></td>
+              <td><span class="badge badge-ok"><span aria-hidden="true">✓</span>Ready</span></td>
+            </tr>
+            <tr data-state="conflict" data-search="final fantasy vii usa disc 1 7z playstation thegamesdb conflict">
+              <td><input type="checkbox" class="row-check" aria-label="Select Final Fantasy VII (USA) (Disc 1).7z"></td>
+              <td class="cell-original">Final Fantasy VII (USA) (Disc 1).7z</td>
+              <td class="cell-proposed">Final Fantasy VII (USA) (1997).7z<span class="reason warn">target file already exists in the destination folder</span></td>
+              <td class="cell-platform">PlayStation<span class="cell-sub">USA</span></td>
+              <td class="cell-provider">TheGamesDB</td>
+              <td><span class="conf"><span class="conf-track"><span class="conf-fill" style="width:91%"></span></span><span class="conf-val">91%</span></span></td>
+              <td><span class="badge badge-warn"><span aria-hidden="true">⚠</span>Conflict</span></td>
+            </tr>
+            <tr data-state="error" data-search="metal gear solid usa disc 1 zip playstation thegamesdb error locked">
+              <td><input type="checkbox" class="row-check" disabled aria-label="Metal Gear Solid (USA) (Disc 1).zip cannot be selected, the file is locked"></td>
+              <td class="cell-original">Metal Gear Solid (USA) (Disc 1).zip</td>
+              <td class="cell-proposed">Metal Gear Solid (USA) (1998).zip<span class="reason">file is locked by another process</span></td>
+              <td class="cell-platform">PlayStation<span class="cell-sub">USA</span></td>
+              <td class="cell-provider">TheGamesDB</td>
+              <td><span class="conf"><span class="conf-track"><span class="conf-fill" style="width:81%"></span></span><span class="conf-val">81%</span></span></td>
+              <td><span class="badge badge-err"><span aria-hidden="true">✕</span>Failed</span></td>
+            </tr>
+            <tr data-state="identified" data-search="pokemon red version usa europe rev 1 gb game boy 1996 screenscraper">
+              <td><input type="checkbox" class="row-check" aria-label="Select Pokemon - Red Version (USA, Europe) (Rev 1).gb"></td>
+              <td class="cell-original">Pokemon - Red Version (USA, Europe) (Rev 1).gb</td>
+              <td class="cell-proposed">Pokémon - Red Version (USA, Europe) (1996).gb</td>
+              <td class="cell-platform">Game Boy<span class="cell-sub">USA, Europe</span></td>
+              <td class="cell-provider">ScreenScraper</td>
+              <td><span class="conf"><span class="conf-track"><span class="conf-fill" style="width:99%"></span></span><span class="conf-val">99%</span></span></td>
+              <td><span class="badge badge-ok"><span aria-hidden="true">✓</span>Ready</span></td>
+            </tr>
+            <tr data-state="identified" data-search="sonic the hedgehog 2 usa europe md genesis 1992 screenscraper">
+              <td><input type="checkbox" class="row-check" aria-label="Select Sonic The Hedgehog 2 (USA, Europe).md"></td>
+              <td class="cell-original">Sonic The Hedgehog 2 (USA, Europe).md</td>
+              <td class="cell-proposed">Sonic The Hedgehog 2 (USA, Europe) (1992).md</td>
+              <td class="cell-platform">Genesis<span class="cell-sub">USA, Europe</span></td>
+              <td class="cell-provider">ScreenScraper</td>
+              <td><span class="conf"><span class="conf-track"><span class="conf-fill" style="width:95%"></span></span><span class="conf-val">95%</span></span></td>
+              <td><span class="badge badge-ok"><span aria-hidden="true">✓</span>Ready</span></td>
+            </tr>
+            <tr data-state="identified" data-search="chrono trigger usa rev a sfc snes 1995 screenscraper">
+              <td><input type="checkbox" class="row-check" aria-label="Select Chrono Trigger (USA) (Rev A).sfc"></td>
+              <td class="cell-original">Chrono Trigger (USA) (Rev A).sfc</td>
+              <td class="cell-proposed">Chrono Trigger (USA) (1995).sfc</td>
+              <td class="cell-platform">SNES<span class="cell-sub">USA</span></td>
+              <td class="cell-provider">ScreenScraper</td>
+              <td><span class="conf"><span class="conf-track"><span class="conf-fill" style="width:96%"></span></span><span class="conf-val">96%</span></span></td>
+              <td><span class="badge badge-ok"><span aria-hidden="true">✓</span>Ready</span></td>
+            </tr>
+            <tr data-state="identified" data-search="castlevania symphony of the night usa v1.0 zip playstation 1997 thegamesdb">
+              <td><input type="checkbox" class="row-check" aria-label="Select Castlevania - Symphony of the Night (USA) (v1.0).zip"></td>
+              <td class="cell-original">Castlevania - Symphony of the Night (USA) (v1.0).zip</td>
+              <td class="cell-proposed">Castlevania - Symphony of the Night (USA) (1997).zip</td>
+              <td class="cell-platform">PlayStation<span class="cell-sub">USA</span></td>
+              <td class="cell-provider">TheGamesDB</td>
+              <td><span class="conf"><span class="conf-track"><span class="conf-fill" style="width:88%"></span></span><span class="conf-val">88%</span></span></td>
+              <td><span class="badge badge-ok"><span aria-hidden="true">✓</span>Ready</span></td>
+            </tr>
+            <tr data-state="identified" data-search="zelda ii the adventure of link usa nes 1987 screenscraper">
+              <td><input type="checkbox" class="row-check" aria-label="Select Zelda II - The Adventure of Link (USA).nes"></td>
+              <td class="cell-original">Zelda II - The Adventure of Link (USA).nes</td>
+              <td class="cell-proposed">Zelda II - The Adventure of Link (USA) (1987).nes</td>
+              <td class="cell-platform">NES<span class="cell-sub">USA</span></td>
+              <td class="cell-provider">ScreenScraper</td>
+              <td><span class="conf"><span class="conf-track"><span class="conf-fill" style="width:97%"></span></span><span class="conf-val">97%</span></span></td>
+              <td><span class="badge badge-ok"><span aria-hidden="true">✓</span>Ready</span></td>
+            </tr>
+            <tr data-state="identified" data-search="mega man 2 usa nes 1988 thegamesdb">
+              <td><input type="checkbox" class="row-check" aria-label="Select Mega Man 2 (USA).nes"></td>
+              <td class="cell-original">Mega Man 2 (USA).nes</td>
+              <td class="cell-proposed">Mega Man 2 (USA) (1988).nes</td>
+              <td class="cell-platform">NES<span class="cell-sub">USA</span></td>
+              <td class="cell-provider">TheGamesDB</td>
+              <td><span class="conf"><span class="conf-track"><span class="conf-fill" style="width:89%"></span></span><span class="conf-val">89%</span></span></td>
+              <td><span class="badge badge-ok"><span aria-hidden="true">✓</span>Ready</span></td>
+            </tr>
+            <tr data-state="identified" data-search="donkey kong country 2 usa rev a sfc snes 1995 screenscraper">
+              <td><input type="checkbox" class="row-check" aria-label="Select Donkey Kong Country 2 (USA) (Rev A).sfc"></td>
+              <td class="cell-original">Donkey Kong Country 2 (USA) (Rev A).sfc</td>
+              <td class="cell-proposed">Donkey Kong Country 2 (USA) (1995).sfc</td>
+              <td class="cell-platform">SNES<span class="cell-sub">USA</span></td>
+              <td class="cell-provider">ScreenScraper</td>
+              <td><span class="conf"><span class="conf-track"><span class="conf-fill" style="width:97%"></span></span><span class="conf-val">97%</span></span></td>
+              <td><span class="badge badge-ok"><span aria-hidden="true">✓</span>Ready</span></td>
+            </tr>
+            <tr data-state="identified" data-search="street fighter ii turbo usa rev b sfc snes 1993 screenscraper">
+              <td><input type="checkbox" class="row-check" aria-label="Select Street Fighter II Turbo (USA) (Rev B).sfc"></td>
+              <td class="cell-original">Street Fighter II Turbo (USA) (Rev B).sfc</td>
+              <td class="cell-proposed">Street Fighter II Turbo (USA) (1993).sfc</td>
+              <td class="cell-platform">SNES<span class="cell-sub">USA</span></td>
+              <td class="cell-provider">ScreenScraper</td>
+              <td><span class="conf"><span class="conf-track"><span class="conf-fill" style="width:92%"></span></span><span class="conf-val">92%</span></span></td>
+              <td><span class="badge badge-ok"><span aria-hidden="true">✓</span>Ready</span></td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="empty" id="empty-state" hidden>
+          <p class="empty-title">No files match this view.</p>
+          <p class="empty-note">Clear the search box or pick another filter to see the rest of the 2,048-file library.</p>
+        </div>
+      </div>
+
+      <div class="table-foot">
+        <p class="foot-note">
+          <strong><span id="selected-count">0</span> selected</strong> · 9 ready · 1 conflict skipped · 1 locked · Tetris (World) [!].nes still queued
+        </p>
+        <div class="foot-actions">
+          <button class="btn btn-quiet" type="button">Clear selection</button>
+          <button class="btn btn-outline" type="button">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5Z"/></svg>
+            Rename selected
+            <span class="count-badge" id="rename-count">0</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <aside aria-label="Run status and provider quota">
+      <section class="card panel" aria-labelledby="metrics-heading">
+        <div class="panel-head">
+          <h2 class="panel-title" id="metrics-heading">Run metrics</h2>
+        </div>
+        <div class="metric-list">
+          <p class="metric-row"><span>In library</span><span class="mono">2,048</span></p>
+          <p class="metric-row"><span>Processed</span><span class="mono">8</span></p>
+          <p class="metric-row"><span>Identified</span><span class="mono">9</span></p>
+          <p class="metric-row"><span>Pending</span><span class="mono">1</span></p>
+          <p class="metric-row"><span>Errors</span><span class="mono err">1</span></p>
+          <p class="metric-row"><span>Complete</span><span class="mono">67%</span></p>
+          <p class="metric-row"><span>Throughput</span><span class="mono">4.2 files/s</span></p>
+        </div>
+        <p class="panel-note">2,039 files still queued for this run.</p>
+      </section>
+
+      <section class="card panel" aria-labelledby="quota-heading">
+        <div class="panel-head">
+          <h2 class="panel-title" id="quota-heading">Provider quota</h2>
+          <span class="panel-tag">This month</span>
+        </div>
+        <div class="quota-row">
+          <p class="quota-head"><span class="quota-name">ScreenScraper</span><span class="quota-count">148 / 200</span></p>
+          <div class="quota-track"><span class="quota-fill warn" style="width:74%"></span></div>
+          <p class="quota-note"><span class="tight">52 requests left</span> · resets on the 1st</p>
+        </div>
+        <div class="quota-row">
+          <p class="quota-head"><span class="quota-name">TheGamesDB</span><span class="quota-count">62 / 1,000</span></p>
+          <div class="quota-track"><span class="quota-fill ok" style="width:6.2%"></span></div>
+          <p class="quota-note">938 requests left · resets on the 1st</p>
+        </div>
+      </section>
+
+      <section class="card panel" aria-labelledby="log-heading">
+        <div class="panel-head">
+          <h2 class="panel-title" id="log-heading">Latest activity</h2>
+        </div>
+        <ul class="log-list">
+          <li><span class="t">[12:04:43]</span> <span class="ok">hash match</span> · Super Mario Bros. (World) [!].nes</li>
+          <li><span class="t">[12:05:19]</span> name match · Pokemon - Red Version (USA, Europe) (Rev 1).gb</li>
+        </ul>
+      </section>
+    </aside>
+  </main>
+</div>
+
+<footer class="caption-band">
+  <p><strong>08 · Light and legible</strong> — Maximum legibility and calm for long sessions, but it drops the gaming identity the current product trades on.</p>
+  <p class="meta">Nexus ROMs · interface directions · light palette replaces the project tokens</p>
+</footer>
+
+<script>
+(function () {
+  var rows = [].slice.call(document.querySelectorAll('#results-body tr'));
+  var chips = [].slice.call(document.querySelectorAll('.chip'));
+  var search = document.getElementById('q');
+  var shown = document.getElementById('shown-count');
+  var empty = document.getElementById('empty-state');
+  var selectAll = document.getElementById('select-all');
+  var checks = [].slice.call(document.querySelectorAll('.row-check'));
+  var selectedCount = document.getElementById('selected-count');
+  var renameCount = document.getElementById('rename-count');
+  var filter = 'all';
+
+  function visible(row) {
+    var byState = filter === 'all' || row.getAttribute('data-state') === filter;
+    var term = search.value.trim().toLowerCase();
+    var byText = term === '' || (row.getAttribute('data-search') || '').indexOf(term) !== -1;
+    return byState && byText;
+  }
+
+  function render() {
+    var count = 0;
+    rows.forEach(function (row) {
+      var show = visible(row);
+      row.hidden = !show;
+      if (show) { count += 1; }
+    });
+    shown.textContent = count;
+    empty.hidden = count !== 0;
+    syncSelection();
+  }
+
+  function syncSelection() {
+    var picked = checks.filter(function (box) { return !box.disabled && box.checked; });
+    selectedCount.textContent = picked.length;
+    renameCount.textContent = picked.length;
+    var selectable = checks.filter(function (box) { return !box.disabled; });
+    selectAll.checked = selectable.length > 0 && picked.length === selectable.length;
+    selectAll.indeterminate = picked.length > 0 && picked.length < selectable.length;
+  }
+
+  chips.forEach(function (chip) {
+    chip.addEventListener('click', function () {
+      filter = chip.getAttribute('data-filter');
+      chips.forEach(function (other) {
+        other.setAttribute('aria-pressed', other === chip ? 'true' : 'false');
+      });
+      render();
+    });
+  });
+
+  search.addEventListener('input', render);
+
+  selectAll.addEventListener('change', function () {
+    checks.forEach(function (box) {
+      if (!box.disabled) { box.checked = selectAll.checked; }
+    });
+    syncSelection();
+  });
+
+  checks.forEach(function (box) {
+    box.addEventListener('change', syncSelection);
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

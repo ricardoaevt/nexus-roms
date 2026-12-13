@@ -1,0 +1,929 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nexus ROMs — 03 Command bar</title>
+<style>
+  :root {
+    --black: #05060a;
+    --surface: #070910;
+    --panel: #0b0e14;
+    --line: rgba(255, 255, 255, 0.07);
+    --line-ui: #5b6572;
+    --fg: #f8fafc;
+    --fg-2: #b6c2d2;
+    --fg-3: #8b98ab;
+    --accent: #5eead4;
+    --warn: #fbbf24;
+    --err: #fb7185;
+    --focus: #818cf8;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    width: 1440px;
+    font-family: var(--sans);
+    background: var(--black);
+    color: var(--fg);
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1 { font-size: inherit; font-weight: inherit; }
+  button { font-family: inherit; cursor: pointer; }
+  input, select { font-family: inherit; }
+  .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: 856px;
+    overflow: hidden;
+    background: var(--black);
+  }
+
+  /* ---------------------------------------------------------------- top bar */
+  .topbar {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    height: 54px;
+    padding: 0 16px;
+    border-bottom: 1px solid var(--line);
+    background: var(--surface);
+  }
+  .brand { display: flex; align-items: center; gap: 8px; flex: none; }
+  .brand-mark {
+    width: 18px; height: 18px; flex: none; display: grid; place-items: center;
+    border: 1px solid rgba(94, 234, 212, 0.45); border-radius: 2px; background: rgba(94, 234, 212, 0.10);
+  }
+  .brand-name { font-size: 0.78rem; font-weight: 700; letter-spacing: 0.11em; color: var(--fg); }
+
+  .primary { display: flex; align-items: center; gap: 2px; flex: none; }
+  .navbtn {
+    background: transparent; border: 0; border-bottom: 2px solid transparent;
+    color: var(--fg-3); font-size: 0.78rem; font-weight: 600; letter-spacing: 0.02em;
+    padding: 4px 8px; border-radius: 0;
+  }
+  .navbtn:hover { color: var(--fg); }
+  .navbtn[aria-current="page"] { color: var(--fg); border-bottom-color: var(--accent); }
+
+  .cmdwrap { position: relative; flex: 1 1 480px; min-width: 420px; }
+  .command {
+    display: flex; align-items: center; gap: 8px;
+    height: 34px; padding: 0 8px 0 10px;
+    border: 1px solid var(--line-ui); border-radius: 3px; background: #0a0d13;
+  }
+  .command:focus-within { border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus); }
+  .cmd-ico { color: var(--fg-3); flex: none; }
+  .cmd-input {
+    flex: 1; min-width: 0; background: transparent; border: 0; outline: 0;
+    color: var(--fg); font-size: 0.84rem;
+  }
+  .cmd-input::placeholder { color: var(--fg-3); }
+  .kbd {
+    flex: none; font-family: var(--mono); font-size: 0.68rem; line-height: 1;
+    padding: 3px 6px; border: 1px solid var(--line-ui); border-radius: 3px;
+    background: #10141c; color: var(--fg-2);
+  }
+
+  .palette {
+    position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 30;
+    border: 1px solid var(--line-ui); border-radius: 3px; background: #0a0d13;
+    max-height: 320px; overflow: auto; padding: 6px;
+  }
+  .palette[hidden] { display: none; }
+  .palette-label {
+    font-size: 0.68rem; letter-spacing: 0.1em; text-transform: uppercase;
+    color: var(--fg-3); padding: 4px 8px 6px;
+  }
+  .palette-list { list-style: none; }
+  .cmd-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    width: 100%; text-align: left; padding: 7px 8px; border: 0; border-radius: 2px;
+    background: transparent; color: var(--fg); font-size: 0.82rem;
+  }
+  .cmd-item:hover { background: rgba(255, 255, 255, 0.07); }
+  .cmd-item .hint { font-family: var(--mono); font-size: 0.68rem; color: var(--fg-3); }
+
+  .status {
+    display: flex; align-items: center; gap: 9px; flex: none;
+    padding: 0 10px; height: 30px; border: 1px solid var(--line); border-radius: 3px;
+    background: var(--panel);
+  }
+  .run { display: inline-flex; align-items: center; gap: 6px; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; color: var(--accent); }
+  .run .sq { width: 8px; height: 8px; background: var(--accent); border-radius: 1px; animation: pulse 2.4s ease-in-out infinite; }
+  .stat { font-size: 0.72rem; color: var(--fg-2); }
+  .stat .err { color: var(--err); }
+  .stat .sep { color: var(--fg-3); }
+
+  .quota { display: flex; align-items: center; gap: 10px; flex: none; }
+  .q-item { display: inline-flex; align-items: center; gap: 6px; }
+  .q-name { font-size: 0.7rem; color: var(--fg-3); }
+  .q-val { font-size: 0.72rem; color: var(--fg-2); }
+  .q-bar { display: inline-block; width: 40px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+  .q-bar > span { display: block; height: 100%; background: var(--accent); }
+  .q-bar > span.warn { background: var(--warn); }
+
+  /* ------------------------------------------------------------- filter bar */
+  .filterbar {
+    display: flex; align-items: center; gap: 14px;
+    height: 38px; padding: 0 16px;
+    border-bottom: 1px solid var(--line);
+    background: var(--surface);
+  }
+  .filters { display: flex; align-items: center; gap: 6px; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 4px 0 8px;
+    border: 1px solid var(--line-ui); border-radius: 3px; background: rgba(255, 255, 255, 0.04);
+    font-size: 0.74rem; color: var(--fg-2); white-space: nowrap;
+  }
+  .chip-key { color: var(--fg-3); }
+  .chip-val { color: var(--fg); }
+  .chip-x {
+    display: grid; place-items: center; width: 18px; height: 18px;
+    border: 0; border-radius: 2px; background: transparent; color: var(--fg-3);
+    font-size: 0.9rem; line-height: 1;
+  }
+  .chip-x:hover { background: rgba(255, 255, 255, 0.12); color: var(--fg); }
+  .addfilter { position: relative; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 10px; border: 1px solid var(--line-ui); border-radius: 3px;
+    background: rgba(255, 255, 255, 0.04); color: var(--fg); font-size: 0.76rem; font-weight: 600;
+  }
+  .btn:hover { background: rgba(255, 255, 255, 0.10); }
+  .btn-primary { background: var(--accent); border-color: var(--accent); color: #04140f; font-weight: 700; }
+  .btn-primary:hover { background: #7ff0e0; }
+  .btn-quiet { border-color: var(--line); color: var(--fg-2); background: transparent; }
+  .filter-menu {
+    position: absolute; top: calc(100% + 6px); left: 0; z-index: 30;
+    width: 250px; padding: 6px; border: 1px solid var(--line-ui); border-radius: 3px; background: #0a0d13;
+  }
+  .filter-menu[hidden] { display: none; }
+  .menu-label { font-size: 0.68rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--fg-3); padding: 4px 8px 6px; }
+  .menu-item {
+    display: block; width: 100%; text-align: left; padding: 6px 8px;
+    border: 0; border-radius: 2px; background: transparent; color: var(--fg-2); font-size: 0.78rem;
+  }
+  .menu-item:hover { background: rgba(255, 255, 255, 0.07); color: var(--fg); }
+
+  .counts { display: flex; align-items: center; gap: 8px; font-size: 0.74rem; color: var(--fg-3); }
+  .counts .strong { color: var(--fg); }
+  .counts .sep { color: var(--fg-3); }
+  .sortwrap { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+  .sortlabel { font-size: 0.74rem; color: var(--fg-3); }
+  .sort {
+    height: 26px; padding: 0 6px; font-size: 0.76rem; color: var(--fg);
+    background: #0a0d13; border: 1px solid var(--line-ui); border-radius: 3px;
+  }
+  .sort-dir { min-width: 30px; justify-content: center; }
+
+  /* ------------------------------------------------------------------ table */
+  main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  .table-wrap { flex: 1 1 auto; min-height: 0; overflow: auto; scrollbar-width: thin; scrollbar-color: #333b47 transparent; }
+  .table-wrap::-webkit-scrollbar { width: 10px; height: 10px; }
+  .table-wrap::-webkit-scrollbar-thumb { background: #2b323d; border: 3px solid var(--black); border-radius: 6px; }
+
+  table { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
+  caption { text-align: left; }
+  thead th {
+    position: sticky; top: 0; z-index: 3;
+    height: 26px; padding: 0 10px; text-align: left;
+    background: #0a0d13; border-bottom: 1px solid var(--line);
+    font-size: 0.72rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--fg-3);
+    white-space: nowrap;
+  }
+  tbody td {
+    height: 32px; padding: 0 10px; vertical-align: middle;
+    border-bottom: 1px solid var(--line); font-size: 0.78rem; color: var(--fg-2);
+  }
+  tbody tr:hover td { background: rgba(255, 255, 255, 0.03); }
+  tbody tr.is-sel td { background: rgba(94, 234, 212, 0.055); }
+  tbody tr.is-sel .c-sel { border-left: 2px solid var(--accent); }
+  tbody tr.is-conflict td { background: rgba(251, 191, 36, 0.06); }
+  tbody tr.is-conflict:hover td { background: rgba(251, 191, 36, 0.10); }
+  tbody tr.is-error td { background: rgba(251, 113, 133, 0.07); }
+  tbody tr.is-error:hover td { background: rgba(251, 113, 133, 0.11); }
+
+  .c-sel { padding-left: 8px !important; border-left: 2px solid transparent; }
+  .c-orig .fn {
+    display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-family: var(--mono); font-size: 0.74rem; color: var(--fg-3);
+  }
+  .c-prop { padding-right: 16px !important; }
+  .pn {
+    width: 100%; height: 22px; padding: 0 6px;
+    background: transparent; border: 1px solid transparent; border-bottom: 1px solid var(--line-ui);
+    border-radius: 2px; color: var(--fg); font-family: var(--mono); font-size: 0.76rem;
+  }
+  .pn:hover { background: rgba(255, 255, 255, 0.04); border-color: var(--line-ui); }
+  .pn:focus { background: rgba(129, 140, 248, 0.10); border-color: var(--focus); outline: 2px solid var(--focus); outline-offset: -1px; }
+  .pn[readonly] { color: var(--fg-3); border-bottom-style: dashed; cursor: not-allowed; }
+  .note { display: block; margin-top: 2px; font-size: 0.72rem; line-height: 1.25; }
+  .note-warn { color: var(--warn); }
+  .note-err { color: var(--err); }
+
+  .c-year { text-align: right; font-family: var(--mono); font-size: 0.74rem; color: var(--fg-2); }
+  .c-prov { font-size: 0.74rem; color: var(--fg-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .conf { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+  .cbar { display: inline-block; width: 32px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+  .cbar > span { display: block; height: 100%; background: var(--accent); }
+  .cbar.warn > span { background: var(--warn); }
+  .num { font-size: 0.74rem; color: var(--fg-2); }
+  .num.warn { color: var(--warn); }
+
+  .tag {
+    display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+    padding: 2px 8px; border: 1px solid transparent; border-radius: 3px;
+    font-size: 0.72rem; font-weight: 600;
+  }
+  .tag-ok { color: var(--accent); background: rgba(94, 234, 212, 0.10); border-color: rgba(94, 234, 212, 0.35); }
+  .tag-warn { color: var(--warn); background: rgba(251, 191, 36, 0.10); border-color: rgba(251, 191, 36, 0.35); }
+  .tag-err { color: var(--err); background: rgba(251, 113, 133, 0.10); border-color: rgba(251, 113, 133, 0.35); }
+  .tag .ico { font-size: 0.72rem; }
+
+  input[type="checkbox"] { width: 14px; height: 14px; accent-color: var(--accent); vertical-align: middle; }
+
+  /* loading tail */
+  .load-band td { height: 56px; background: rgba(255, 255, 255, 0.02); color: var(--fg-3); }
+  .load-inner { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 0.74rem; }
+  .load-note { display: block; margin-top: 6px; font-size: 0.72rem; color: var(--fg-3); }
+  .spin {
+    display: inline-block; width: 10px; height: 10px; margin-right: 8px; vertical-align: -1px;
+    border: 1.5px solid rgba(94, 234, 212, 0.25); border-top-color: var(--accent); border-radius: 50%;
+    animation: spin 0.9s linear infinite;
+  }
+  .sk td { height: 32px; }
+  .sk-bar { display: block; height: 8px; border-radius: 1px; background: rgba(255, 255, 255, 0.055); position: relative; overflow: hidden; }
+  .sk-bar::after {
+    content: ""; position: absolute; inset: 0;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.08), transparent);
+    transform: translateX(-100%); animation: sweep 1.9s ease-in-out infinite;
+  }
+  .sk-bar.s1 { width: 232px; } .sk-bar.s2 { width: 318px; } .sk-bar.s3 { width: 30px; } .sk-bar.s4 { width: 84px; }
+
+  /* --------------------------------------------------------------- bulk bar */
+  .bulkbar {
+    display: flex; align-items: center; gap: 16px;
+    height: 46px; padding: 0 16px; flex: none;
+    border-top: 1px solid var(--line); background: var(--surface);
+  }
+  .bulk-left { display: flex; align-items: center; gap: 10px; }
+  .sel { display: inline-flex; align-items: center; gap: 8px; font-size: 0.8rem; font-weight: 700; color: var(--fg); }
+  .sel .bar { width: 3px; height: 16px; background: var(--accent); border-radius: 1px; }
+  .sel .count { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .dest { font-size: 0.72rem; color: var(--fg-3); }
+  .legend { display: flex; align-items: center; gap: 12px; margin-left: auto; list-style: none; }
+  .legend-label { font-size: 0.7rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--fg-3); }
+  .legend li { display: inline-flex; align-items: center; gap: 5px; font-size: 0.72rem; color: var(--fg-3); }
+  .legend kbd {
+    font-family: var(--mono); font-size: 0.68rem; line-height: 1; padding: 3px 5px;
+    border: 1px solid var(--line-ui); border-radius: 3px; background: #10141c; color: var(--fg-2);
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes sweep { 0% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+
+  /* ------------------------------------------------------------ caption band */
+  .caption-band {
+    display:flex; justify-content:space-between; align-items:center; gap:16px; padding:11px 24px; border-top:1px solid rgba(255,255,255,0.08); background:rgba(2,6,23,0.92); font-size:0.74rem; color:#94a3b8;
+  }
+  .caption-band strong { color:#f8fafc; font-weight:700; }
+  .caption-band .meta { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:0.66rem; color:#64748b; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation: none !important;
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition: none !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="topbar">
+    <h1 class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#5eead4" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 2 7l10 5 10-5-10-5Z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></svg>
+      </span>
+      <span class="brand-name">NEXUS ROMS</span>
+    </h1>
+
+    <nav class="primary" aria-label="Primary">
+      <button class="navbtn" type="button">Scan</button>
+      <button class="navbtn" type="button" aria-current="page">Results</button>
+      <button class="navbtn" type="button">Settings</button>
+    </nav>
+
+    <div class="cmdwrap">
+      <form class="command" role="search" onsubmit="return false;">
+        <label class="sr-only" for="command">Search the ROM library or run a command</label>
+        <svg class="cmd-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m21 21-4.3-4.3"/><circle cx="11" cy="11" r="7"/></svg>
+        <input id="command" class="cmd-input" type="search" autocomplete="off" spellcheck="false"
+               placeholder="Search 2,048 files or type a command…"
+               aria-describedby="cmd-hint">
+        <kbd class="kbd">⌘K</kbd>
+      </form>
+      <p class="sr-only" id="cmd-hint">Press Command K to open the command bar. Type to filter the results table.</p>
+
+      <div class="palette" id="palette" hidden>
+        <p class="palette-label">Suggested commands</p>
+        <ul class="palette-list" id="palette-list">
+          <li><button class="cmd-item" type="button" data-cmd="Start engine"><span>Start engine</span><span class="hint">↵</span></button></li>
+          <li><button class="cmd-item" type="button" data-cmd="Pause engine"><span>Pause engine</span><span class="hint"></span></button></li>
+          <li><button class="cmd-item" type="button" data-cmd="Resume engine"><span>Resume engine</span><span class="hint"></span></button></li>
+          <li><button class="cmd-item" type="button" data-cmd="Stop engine"><span>Stop engine</span><span class="hint"></span></button></li>
+          <li><button class="cmd-item" type="button" data-cmd="Rename selected"><span>Rename selected</span><span class="hint">⌘↵</span></button></li>
+          <li><button class="cmd-item" type="button" data-cmd="Apply template {Name} ({Region})"><span>Apply template <span class="mono">{Name} ({Region})</span></span><span class="hint"></span></button></li>
+          <li><button class="cmd-item" type="button" data-cmd="Choose folder"><span>Choose folder</span><span class="hint"></span></button></li>
+          <li><button class="cmd-item" type="button" data-cmd="Save changes"><span>Save changes</span><span class="hint"></span></button></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="status" role="group" aria-label="Engine status">
+      <span class="run"><span class="sq" aria-hidden="true"></span>RUNNING</span>
+      <span class="stat mono" aria-label="throughput 4.2 files per second">4.2 f/s</span>
+      <span class="stat mono err" aria-label="1 error">✕ 1 err</span>
+    </div>
+
+    <div class="quota" role="group" aria-label="Provider quota this month">
+      <span class="q-item">
+        <span class="q-name">TheGamesDB</span>
+        <span class="q-val mono">62 / 1,000</span>
+      </span>
+      <span class="q-item">
+        <span class="q-name">ScreenScraper</span>
+        <span class="q-val mono">148 / 200</span>
+        <span class="q-bar" aria-hidden="true"><span class="warn" style="width:74%"></span></span>
+      </span>
+    </div>
+  </header>
+
+  <div class="filterbar">
+    <div class="filters" id="chips" role="group" aria-label="Active filters">
+      <span class="chip" data-predicate="always">
+        <span class="chip-key">folder</span><span class="chip-val mono">ROMs/Nintendo</span>
+        <button class="chip-x" type="button" aria-label="Remove filter folder ROMs/Nintendo">×</button>
+      </span>
+      <span class="chip" data-predicate="always">
+        <span class="chip-key">scan</span><span class="chip-val mono">this session</span>
+        <button class="chip-x" type="button" aria-label="Remove filter scan this session">×</button>
+      </span>
+      <span class="chip" data-predicate="conf=80">
+        <span class="chip-key">confidence</span><span class="chip-val mono">≥ 80%</span>
+        <button class="chip-x" type="button" aria-label="Remove filter confidence 80 percent or more">×</button>
+      </span>
+      <div class="addfilter">
+        <button class="btn btn-quiet" id="btn-add-filter" type="button" aria-expanded="false" aria-controls="filter-menu">+ Add filter</button>
+        <div class="filter-menu" id="filter-menu" hidden>
+          <p class="menu-label">Add a filter</p>
+          <button class="menu-item" type="button" data-predicate="platform=NES" data-key="platform" data-value="NES">platform: NES</button>
+          <button class="menu-item" type="button" data-predicate="platform=PlayStation" data-key="platform" data-value="PlayStation">platform: PlayStation</button>
+          <button class="menu-item" type="button" data-predicate="platform=SNES" data-key="platform" data-value="SNES">platform: SNES</button>
+          <button class="menu-item" type="button" data-predicate="state=ready" data-key="state" data-value="ready">state: ready</button>
+          <button class="menu-item" type="button" data-predicate="state=conflict" data-key="state" data-value="conflict">state: conflict</button>
+          <button class="menu-item" type="button" data-predicate="state=error" data-key="state" data-value="error">state: error</button>
+          <button class="menu-item" type="button" data-predicate="provider=ScreenScraper" data-key="provider" data-value="ScreenScraper">provider: ScreenScraper</button>
+          <button class="menu-item" type="button" data-predicate="provider=TheGamesDB" data-key="provider" data-value="TheGamesDB">provider: TheGamesDB</button>
+          <button class="menu-item" type="button" data-predicate="conf=95" data-key="confidence" data-value="≥ 95%">confidence: ≥ 95%</button>
+        </div>
+      </div>
+    </div>
+
+    <p class="counts">
+      <span class="mono strong" id="filter-count">3 filters</span>
+      <span class="sep" aria-hidden="true">·</span>
+      <span class="mono strong" id="result-count" aria-live="polite">12 results</span>
+      <span class="sep" aria-hidden="true">·</span>
+      <span class="mono">8 / 2,048 processed</span>
+    </p>
+
+    <div class="sortwrap">
+      <label class="sortlabel" for="sort">Sort</label>
+      <select class="sort" id="sort">
+        <option value="confidence" selected>Confidence (high → low)</option>
+        <option value="name">Original file (A → Z)</option>
+        <option value="year">Year (new → old)</option>
+        <option value="platform">Platform (A → Z)</option>
+      </select>      <button class="btn btn-quiet sort-dir" id="sort-dir" type="button" aria-label="Sort direction: descending" aria-pressed="true">↓</button>
+    </div>
+  </div>
+
+  <main>
+    <div class="table-wrap">
+      <table>
+        <caption class="sr-only">Identified ROM files with their original filename, editable proposed name, platform, region, year, provider, confidence and state.</caption>
+        <colgroup>
+          <col style="width:34px"><col style="width:412px"><col><col style="width:86px">
+          <col style="width:104px"><col style="width:50px"><col style="width:104px">
+          <col style="width:92px"><col style="width:136px">
+        </colgroup>
+        <thead>
+          <tr>
+            <th scope="col"><input type="checkbox" id="select-all" aria-label="Select every renameable result"></th>
+            <th scope="col">Original file</th>
+            <th scope="col">Proposed name (editable)</th>
+            <th scope="col">Platform</th>
+            <th scope="col">Region</th>
+            <th scope="col" style="text-align:right">Year</th>
+            <th scope="col">Provider</th>
+            <th scope="col" style="text-align:right">Confidence</th>
+            <th scope="col">State</th>
+          </tr>
+        </thead>
+
+        <tbody id="rows">
+          <tr class="is-sel" data-state="ready" data-platform="Game Boy" data-provider="ScreenScraper" data-conf="99" data-year="1996" data-name="pokemon - red version (usa, europe) (rev 1).gb" data-search="pokemon - red version (usa, europe) (rev 1).gb pokémon - red version (usa, europe) (1996).gb game boy screenscraper">
+            <td class="c-sel"><input type="checkbox" class="row-check" checked aria-label="Select Pokemon - Red Version (USA, Europe) (Rev 1).gb"></td>
+            <td class="c-orig"><span class="fn" title="Pokemon - Red Version (USA, Europe) (Rev 1).gb">Pokemon - Red Version (USA, Europe) (Rev 1).gb</span></td>
+            <td class="c-prop"><input class="pn" type="text" spellcheck="false" autocomplete="off" value="Pokémon - Red Version (USA, Europe) (1996).gb" aria-label="Proposed name for Pokemon - Red Version (USA, Europe) (Rev 1).gb"></td>
+            <td>Game Boy</td>
+            <td>USA, Europe</td>
+            <td class="c-year">1996</td>
+            <td class="c-prov">ScreenScraper</td>
+            <td><span class="conf"><span class="cbar" aria-hidden="true"><span style="width:99%"></span></span><span class="mono num">99%</span></span></td>
+            <td><span class="tag tag-ok"><span class="ico" aria-hidden="true">✓</span>Ready</span></td>
+          </tr>
+
+          <tr class="is-sel" data-state="ready" data-platform="NES" data-provider="ScreenScraper" data-conf="98" data-year="1985" data-name="super mario bros. (world) [!].nes" data-search="super mario bros. (world) [!].nes super mario bros. (world) (1985).nes nes screenscraper">
+            <td class="c-sel"><input type="checkbox" class="row-check" checked aria-label="Select Super Mario Bros. (World) [!].nes"></td>
+            <td class="c-orig"><span class="fn" title="Super Mario Bros. (World) [!].nes">Super Mario Bros. (World) [!].nes</span></td>
+            <td class="c-prop"><input class="pn" type="text" spellcheck="false" autocomplete="off" value="Super Mario Bros. (World) (1985).nes" aria-label="Proposed name for Super Mario Bros. (World) [!].nes"></td>
+            <td>NES</td>
+            <td>World</td>
+            <td class="c-year">1985</td>
+            <td class="c-prov">ScreenScraper</td>
+            <td><span class="conf"><span class="cbar" aria-hidden="true"><span style="width:98%"></span></span><span class="mono num">98%</span></span></td>
+            <td><span class="tag tag-ok"><span class="ico" aria-hidden="true">✓</span>Ready</span></td>
+          </tr>
+
+          <tr class="is-sel" data-state="ready" data-platform="SNES" data-provider="ScreenScraper" data-conf="97" data-year="1995" data-name="donkey kong country 2 (usa) (rev a).sfc" data-search="donkey kong country 2 (usa) (rev a).sfc donkey kong country 2 (usa) (1995).sfc snes screenscraper">
+            <td class="c-sel"><input type="checkbox" class="row-check" checked aria-label="Select Donkey Kong Country 2 (USA) (Rev A).sfc"></td>
+            <td class="c-orig"><span class="fn" title="Donkey Kong Country 2 (USA) (Rev A).sfc">Donkey Kong Country 2 (USA) (Rev A).sfc</span></td>
+            <td class="c-prop"><input class="pn" type="text" spellcheck="false" autocomplete="off" value="Donkey Kong Country 2 (USA) (1995).sfc" aria-label="Proposed name for Donkey Kong Country 2 (USA) (Rev A).sfc"></td>
+            <td>SNES</td>
+            <td>USA</td>
+            <td class="c-year">1995</td>
+            <td class="c-prov">ScreenScraper</td>
+            <td><span class="conf"><span class="cbar" aria-hidden="true"><span style="width:97%"></span></span><span class="mono num">97%</span></span></td>
+            <td><span class="tag tag-ok"><span class="ico" aria-hidden="true">✓</span>Ready</span></td>
+          </tr>
+
+          <tr data-state="ready" data-platform="NES" data-provider="ScreenScraper" data-conf="97" data-year="1987" data-name="zelda ii - the adventure of link (usa).nes" data-search="zelda ii - the adventure of link (usa).nes zelda ii - the adventure of link (usa) (1987).nes nes screenscraper">
+            <td class="c-sel"><input type="checkbox" class="row-check" aria-label="Select Zelda II - The Adventure of Link (USA).nes"></td>
+            <td class="c-orig"><span class="fn" title="Zelda II - The Adventure of Link (USA).nes">Zelda II - The Adventure of Link (USA).nes</span></td>
+            <td class="c-prop"><input class="pn" type="text" spellcheck="false" autocomplete="off" value="Zelda II - The Adventure of Link (USA) (1987).nes" aria-label="Proposed name for Zelda II - The Adventure of Link (USA).nes"></td>
+            <td>NES</td>
+            <td>USA</td>
+            <td class="c-year">1987</td>
+            <td class="c-prov">ScreenScraper</td>
+            <td><span class="conf"><span class="cbar" aria-hidden="true"><span style="width:97%"></span></span><span class="mono num">97%</span></span></td>
+            <td><span class="tag tag-ok"><span class="ico" aria-hidden="true">✓</span>Ready</span></td>
+          </tr>
+
+          <tr class="is-sel" data-state="ready" data-platform="SNES" data-provider="ScreenScraper" data-conf="96" data-year="1995" data-name="chrono trigger (usa) (rev a).sfc" data-search="chrono trigger (usa) (rev a).sfc chrono trigger (usa) (1995).sfc snes screenscraper">
+            <td class="c-sel"><input type="checkbox" class="row-check" checked aria-label="Select Chrono Trigger (USA) (Rev A).sfc"></td>
+            <td class="c-orig"><span class="fn" title="Chrono Trigger (USA) (Rev A).sfc">Chrono Trigger (USA) (Rev A).sfc</span></td>
+            <td class="c-prop"><input class="pn" type="text" spellcheck="false" autocomplete="off" value="Chrono Trigger (USA) (1995).sfc" aria-label="Proposed name for Chrono Trigger (USA) (Rev A).sfc"></td>
+            <td>SNES</td>
+            <td>USA</td>
+            <td class="c-year">1995</td>
+            <td class="c-prov">ScreenScraper</td>
+            <td><span class="conf"><span class="cbar" aria-hidden="true"><span style="width:96%"></span></span><span class="mono num">96%</span></span></td>
+            <td><span class="tag tag-ok"><span class="ico" aria-hidden="true">✓</span>Ready</span></td>
+          </tr>
+
+          <tr class="is-sel" data-state="ready" data-platform="Genesis" data-provider="ScreenScraper" data-conf="95" data-year="1992" data-name="sonic the hedgehog 2 (usa, europe).md" data-search="sonic the hedgehog 2 (usa, europe).md sonic the hedgehog 2 (usa, europe) (1992).md genesis screenscraper">
+            <td class="c-sel"><input type="checkbox" class="row-check" checked aria-label="Select Sonic The Hedgehog 2 (USA, Europe).md"></td>
+            <td class="c-orig"><span class="fn" title="Sonic The Hedgehog 2 (USA, Europe).md">Sonic The Hedgehog 2 (USA, Europe).md</span></td>
+            <td class="c-prop"><input class="pn" type="text" spellcheck="false" autocomplete="off" value="Sonic The Hedgehog 2 (USA, Europe) (1992).md" aria-label="Proposed name for Sonic The Hedgehog 2 (USA, Europe).md"></td>
+            <td>Genesis</td>
+            <td>USA, Europe</td>
+            <td class="c-year">1992</td>
+            <td class="c-prov">ScreenScraper</td>
+            <td><span class="conf"><span class="cbar" aria-hidden="true"><span style="width:95%"></span></span><span class="mono num">95%</span></span></td>
+            <td><span class="tag tag-ok"><span class="ico" aria-hidden="true">✓</span>Ready</span></td>
+          </tr>
+
+          <tr data-state="ready" data-platform="NES" data-provider="ScreenScraper" data-conf="94" data-year="1989" data-name="tetris (world) [!].nes" data-search="tetris (world) [!].nes tetris (world) (1989).nes nes screenscraper">
+            <td class="c-sel"><input type="checkbox" class="row-check" aria-label="Select Tetris (World) [!].nes"></td>
+            <td class="c-orig"><span class="fn" title="Tetris (World) [!].nes">Tetris (World) [!].nes</span></td>
+            <td class="c-prop"><input class="pn" type="text" spellcheck="false" autocomplete="off" value="Tetris (World) (1989).nes" aria-label="Proposed name for Tetris (World) [!].nes"></td>
+            <td>NES</td>
+            <td>World</td>
+            <td class="c-year">1989</td>
+            <td class="c-prov">ScreenScraper</td>
+            <td><span class="conf"><span class="cbar" aria-hidden="true"><span style="width:94%"></span></span><span class="mono num">94%</span></span></td>
+            <td><span class="tag tag-ok"><span class="ico" aria-hidden="true">✓</span>Ready</span></td>
+          </tr>
+
+          <tr class="is-sel" data-state="ready" data-platform="SNES" data-provider="ScreenScraper" data-conf="92" data-year="1993" data-name="street fighter ii turbo (usa) (rev b).sfc" data-search="street fighter ii turbo (usa) (rev b).sfc street fighter ii turbo (usa) (1993).sfc snes screenscraper">
+            <td class="c-sel"><input type="checkbox" class="row-check" checked aria-label="Select Street Fighter II Turbo (USA) (Rev B).sfc"></td>
+            <td class="c-orig"><span class="fn" title="Street Fighter II Turbo (USA) (Rev B).sfc">Street Fighter II Turbo (USA) (Rev B).sfc</span></td>
+            <td class="c-prop"><input class="pn" type="text" spellcheck="false" autocomplete="off" value="Street Fighter II Turbo (USA) (1993).sfc" aria-label="Proposed name for Street Fighter II Turbo (USA) (Rev B).sfc"></td>
+            <td>SNES</td>
+            <td>USA</td>
+            <td class="c-year">1993</td>
+            <td class="c-prov">ScreenScraper</td>
+            <td><span class="conf"><span class="cbar" aria-hidden="true"><span style="width:92%"></span></span><span class="mono num">92%</span></span></td>
+            <td><span class="tag tag-ok"><span class="ico" aria-hidden="true">✓</span>Ready</span></td>
+          </tr>
+
+          <tr class="is-conflict" data-state="conflict" data-platform="PlayStation" data-provider="TheGamesDB" data-conf="91" data-year="1997" data-name="final fantasy vii (usa) (disc 1).7z" data-search="final fantasy vii (usa) (disc 1).7z final fantasy vii (usa) (1997).7z playstation thegamesdb">
+            <td class="c-sel"><input type="checkbox" class="row-check" aria-label="Select Final Fantasy VII (USA) (Disc 1).7z"></td>
+            <td class="c-orig"><span class="fn" title="Final Fantasy VII (USA) (Disc 1).7z">Final Fantasy VII (USA) (Disc 1).7z</span></td>
+            <td class="c-prop">
+              <input class="pn" type="text" spellcheck="false" autocomplete="off" value="Final Fantasy VII (USA) (1997).7z" aria-describedby="note-ff7" aria-label="Proposed name for Final Fantasy VII (USA) (Disc 1).7z">
+              <span class="note note-warn" id="note-ff7"><span aria-hidden="true">⚠</span> target file already exists in the destination folder</span>
+            </td>
+            <td>PlayStation</td>
+            <td>USA</td>
+            <td class="c-year">1997</td>
+            <td class="c-prov">TheGamesDB</td>
+            <td><span class="conf"><span class="cbar" aria-hidden="true"><span style="width:91%"></span></span><span class="mono num">91%</span></span></td>
+            <td><span class="tag tag-warn"><span class="ico" aria-hidden="true">⚠</span>Conflict</span></td>
+          </tr>
+
+          <tr data-state="ready" data-platform="NES" data-provider="TheGamesDB" data-conf="89" data-year="1988" data-name="mega man 2 (usa).nes" data-search="mega man 2 (usa).nes mega man 2 (usa) (1988).nes nes thegamesdb">
+            <td class="c-sel"><input type="checkbox" class="row-check" aria-label="Select Mega Man 2 (USA).nes"></td>
+            <td class="c-orig"><span class="fn" title="Mega Man 2 (USA).nes">Mega Man 2 (USA).nes</span></td>
+            <td class="c-prop"><input class="pn" type="text" spellcheck="false" autocomplete="off" value="Mega Man 2 (USA) (1988).nes" aria-label="Proposed name for Mega Man 2 (USA).nes"></td>
+            <td>NES</td>
+            <td>USA</td>
+            <td class="c-year">1988</td>
+            <td class="c-prov">TheGamesDB</td>
+            <td><span class="conf"><span class="cbar warn" aria-hidden="true"><span style="width:89%"></span></span><span class="mono num warn">89%</span></span></td>
+            <td><span class="tag tag-ok"><span class="ico" aria-hidden="true">✓</span>Ready</span></td>
+          </tr>
+
+          <tr class="is-sel" data-state="ready" data-platform="PlayStation" data-provider="TheGamesDB" data-conf="88" data-year="1997" data-name="castlevania - symphony of the night (usa) (v1.0).zip" data-search="castlevania - symphony of the night (usa) (v1.0).zip castlevania - symphony of the night (usa) (1997).zip playstation thegamesdb">
+            <td class="c-sel"><input type="checkbox" class="row-check" checked aria-label="Select Castlevania - Symphony of the Night (USA) (v1.0).zip"></td>
+            <td class="c-orig"><span class="fn" title="Castlevania - Symphony of the Night (USA) (v1.0).zip">Castlevania - Symphony of the Night (USA) (v1.0).zip</span></td>
+            <td class="c-prop"><input class="pn" type="text" spellcheck="false" autocomplete="off" value="Castlevania - Symphony of the Night (USA) (1997).zip" aria-label="Proposed name for Castlevania - Symphony of the Night (USA) (v1.0).zip"></td>
+            <td>PlayStation</td>
+            <td>USA</td>
+            <td class="c-year">1997</td>
+            <td class="c-prov">TheGamesDB</td>
+            <td><span class="conf"><span class="cbar warn" aria-hidden="true"><span style="width:88%"></span></span><span class="mono num warn">88%</span></span></td>
+            <td><span class="tag tag-ok"><span class="ico" aria-hidden="true">✓</span>Ready</span></td>
+          </tr>
+
+          <tr class="is-error" data-state="error" data-platform="PlayStation" data-provider="TheGamesDB" data-conf="81" data-year="1998" data-name="metal gear solid (usa) (disc 1).zip" data-search="metal gear solid (usa) (disc 1).zip metal gear solid (usa) (1998).zip playstation thegamesdb">
+            <td class="c-sel"><input type="checkbox" class="row-check" disabled aria-label="Metal Gear Solid (USA) (Disc 1).zip is locked and cannot be selected"></td>
+            <td class="c-orig"><span class="fn" title="Metal Gear Solid (USA) (Disc 1).zip">Metal Gear Solid (USA) (Disc 1).zip</span></td>
+            <td class="c-prop">
+              <input class="pn" type="text" spellcheck="false" autocomplete="off" readonly aria-readonly="true" aria-describedby="note-mgs" value="Metal Gear Solid (USA) (1998).zip" aria-label="Proposed name for Metal Gear Solid (USA) (Disc 1).zip, locked file, read only">
+              <span class="note note-err" id="note-mgs"><span aria-hidden="true">✕</span> file is locked by another process</span>
+            </td>
+            <td>PlayStation</td>
+            <td>USA</td>
+            <td class="c-year">1998</td>
+            <td class="c-prov">TheGamesDB</td>
+            <td><span class="conf"><span class="cbar warn" aria-hidden="true"><span style="width:81%"></span></span><span class="mono num warn">81%</span></span></td>
+            <td><span class="tag tag-err"><span class="ico" aria-hidden="true">✕</span>Error</span></td>
+          </tr>
+        </tbody>
+
+        <tbody class="load">
+          <tr class="load-band">
+            <td colspan="9">
+              <span class="load-inner">
+                <span><span class="spin" aria-hidden="true"></span>identifying 3 files in flight</span>
+                <span class="mono">2,036 queued · 4.2 files/s</span>
+              </span>
+              <span class="load-note">Showing 12 of 2,048 files — the list grows as the engine finishes.</span>
+            </td>
+          </tr>
+        </tbody>
+
+        <tbody class="sk" aria-hidden="true">
+          <tr><td></td><td><span class="sk-bar s1"></span></td><td><span class="sk-bar s2"></span></td><td><span class="sk-bar s3"></span></td><td></td><td></td><td></td><td><span class="sk-bar s4"></span></td><td></td></tr>
+          <tr><td></td><td><span class="sk-bar s1"></span></td><td><span class="sk-bar s2"></span></td><td><span class="sk-bar s3"></span></td><td></td><td></td><td></td><td><span class="sk-bar s4"></span></td><td></td></tr>
+          <tr><td></td><td><span class="sk-bar s1"></span></td><td><span class="sk-bar s2"></span></td><td><span class="sk-bar s3"></span></td><td></td><td></td><td></td><td><span class="sk-bar s4"></span></td><td></td></tr>
+          <tr><td></td><td><span class="sk-bar s1"></span></td><td><span class="sk-bar s2"></span></td><td><span class="sk-bar s3"></span></td><td></td><td></td><td></td><td><span class="sk-bar s4"></span></td><td></td></tr>
+          <tr><td></td><td><span class="sk-bar s1"></span></td><td><span class="sk-bar s2"></span></td><td><span class="sk-bar s3"></span></td><td></td><td></td><td></td><td><span class="sk-bar s4"></span></td><td></td></tr>
+          <tr><td></td><td><span class="sk-bar s1"></span></td><td><span class="sk-bar s2"></span></td><td><span class="sk-bar s3"></span></td><td></td><td></td><td></td><td><span class="sk-bar s4"></span></td><td></td></tr>
+          <tr><td></td><td><span class="sk-bar s1"></span></td><td><span class="sk-bar s2"></span></td><td><span class="sk-bar s3"></span></td><td></td><td></td><td></td><td><span class="sk-bar s4"></span></td><td></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </main>
+
+  <section class="bulkbar" aria-label="Bulk actions and keyboard shortcuts">
+    <div class="bulk-left">
+      <p class="sel"><span class="bar" aria-hidden="true"></span><span class="count" id="sel-count">7 selected</span></p>
+      <button class="btn btn-primary" id="btn-rename" type="button">Rename</button>
+      <button class="btn" id="btn-clear" type="button">Clear selection</button>
+      <p class="dest mono" aria-label="Destination folder">to /home/lenovomint/ROMs/Nintendo</p>
+    </div>
+    <ul class="legend" aria-label="Keyboard shortcuts">
+      <li><span class="legend-label">Shortcuts</span></li>
+      <li><kbd>⌘K</kbd> command</li>
+      <li><kbd>/</kbd> search</li>
+      <li><kbd>↑</kbd><kbd>↓</kbd> move row</li>
+      <li><kbd>↵</kbd> commit name</li>
+      <li><kbd>Alt X</kbd> toggle select</li>
+      <li><kbd>⌘↵</kbd> rename selected</li>
+    </ul>
+  </section>
+
+  <p class="sr-only" id="live" aria-live="polite"></p>
+</div>
+
+<footer class="caption-band">
+  <p><strong>03 · Command bar</strong> — Fastest for a keyboard-first expert, but the density and the hidden affordances intimidate a first-time user.</p>
+  <p class="meta">Nexus ROMs · interface directions</p>
+</footer>
+
+<script>
+(function () {
+  'use strict';
+
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+
+  var cmd = $('#command');
+  var palette = $('#palette');
+  var paletteItems = $$('.cmd-item');
+  var menu = $('#filter-menu');
+  var addBtn = $('#btn-add-filter');
+  var chipsWrap = $('#chips');
+  var rowsWrap = $('#rows');
+  var rows = $$('#rows > tr');
+  var resultCount = $('#result-count');
+  var filterCount = $('#filter-count');
+  var selCount = $('#sel-count');
+  var selectAll = $('#select-all');
+  var live = $('#live');
+  var sortSel = $('#sort');
+  var sortDirBtn = $('#sort-dir');
+
+  var sortKey = 'confidence';
+  var sortDir = -1;
+  var lastCount = null;
+
+  function announce(msg) { live.textContent = msg; }
+
+  /* ---------------------------------------------------------- filtering */
+  function predicates() {
+    return $$('#chips .chip').map(function (c) { return c.getAttribute('data-predicate'); });
+  }
+
+  function matches(row, preds, q) {
+    for (var i = 0; i < preds.length; i++) {
+      var p = preds[i];
+      if (!p || p === 'always') continue;
+      var cut = p.indexOf('=');
+      var key = p.slice(0, cut);
+      var val = p.slice(cut + 1);
+      if (key === 'platform' && row.getAttribute('data-platform') !== val) return false;
+      if (key === 'provider' && row.getAttribute('data-provider') !== val) return false;
+      if (key === 'state' && row.getAttribute('data-state') !== val) return false;
+      if (key === 'conf' && parseInt(row.getAttribute('data-conf'), 10) < parseInt(val, 10)) return false;
+    }
+    if (q && row.getAttribute('data-search').indexOf(q) === -1) return false;
+    return true;
+  }
+
+  function apply() {
+    var preds = predicates();
+    var q = (cmd.value || '').trim().toLowerCase();
+    var shown = 0;
+    rows.forEach(function (r) {
+      var ok = matches(r, preds, q);
+      r.style.display = ok ? '' : 'none';
+      if (ok) shown++;
+    });
+    var nChips = $$('#chips .chip').length;
+    filterCount.textContent = nChips + (nChips === 1 ? ' filter' : ' filters');
+    resultCount.textContent = shown + (shown === 1 ? ' result' : ' results');
+    if (shown !== lastCount) {
+      lastCount = shown;
+      announce(shown + (shown === 1 ? ' result' : ' results') + ' shown');
+    }
+    filterPalette(q);
+  }
+
+  /* ------------------------------------------------------------ palette */
+  function filterPalette(q) {
+    paletteItems.forEach(function (b) {
+      var name = (b.getAttribute('data-cmd') || '').toLowerCase();
+      b.parentNode.style.display = (!q || name.indexOf(q) !== -1) ? '' : 'none';
+    });
+  }
+
+  function openPalette() {
+    palette.removeAttribute('hidden');
+    filterPalette((cmd.value || '').trim().toLowerCase());
+  }
+
+  function closePalette() { palette.setAttribute('hidden', ''); }
+  function closeMenu() { menu.setAttribute('hidden', ''); addBtn.setAttribute('aria-expanded', 'false'); }
+
+  cmd.addEventListener('focus', openPalette);
+  cmd.addEventListener('input', apply);
+  cmd.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { closePalette(); cmd.blur(); }
+  });
+
+  paletteItems.forEach(function (b) {
+    b.addEventListener('click', function () {
+      announce('Command queued: ' + b.getAttribute('data-cmd'));
+      closePalette();
+      cmd.blur();
+    });
+  });
+
+  /* -------------------------------------------------------------- chips */
+  chipsWrap.addEventListener('click', function (e) {
+    var x = e.target.closest('.chip-x');
+    if (!x) return;
+    var chip = x.closest('.chip');
+    chipsWrap.removeChild(chip);
+    apply();
+    announce('Filter removed');
+  });
+
+  addBtn.addEventListener('click', function (e) {
+    e.stopPropagation();
+    var open = menu.hasAttribute('hidden');
+    if (open) { menu.removeAttribute('hidden'); addBtn.setAttribute('aria-expanded', 'true'); }
+    else { closeMenu(); }
+  });
+
+  menu.addEventListener('click', function (e) {
+    var item = e.target.closest('.menu-item');
+    if (!item) return;
+    addChip(item.getAttribute('data-predicate'), item.getAttribute('data-key'), item.getAttribute('data-value'));
+    closeMenu();
+  });
+
+  function addChip(predicate, key, value) {
+    var dup = $$('#chips .chip').filter(function (c) { return c.getAttribute('data-predicate') === predicate; });
+    if (dup.length) { announce('That filter is already active'); return; }
+    var chip = document.createElement('span');
+    chip.className = 'chip';
+    chip.setAttribute('data-predicate', predicate);
+    var k = document.createElement('span');
+    k.className = 'chip-key'; k.textContent = key;
+    var v = document.createElement('span');
+    v.className = 'chip-val mono'; v.textContent = value;
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'chip-x'; b.textContent = '×';
+    b.setAttribute('aria-label', 'Remove filter ' + key + ' ' + value);
+    chip.appendChild(k); chip.appendChild(v); chip.appendChild(b);
+    chipsWrap.insertBefore(chip, chipsWrap.querySelector('.addfilter'));
+    apply();
+    announce('Filter added: ' + key + ' ' + value);
+  }
+
+  /* ---------------------------------------------------------- selection */
+  function syncSelection() {
+    var n = $$('#rows .row-check:checked').length;
+    selCount.textContent = n + ' selected';
+    rows.forEach(function (r) {
+      var cb = r.querySelector('.row-check');
+      if (cb && cb.checked) { r.classList.add('is-sel'); } else { r.classList.remove('is-sel'); }
+    });
+    var all = $$('#rows .row-check:not(:disabled)');
+    var checked = all.filter(function (c) { return c.checked; });
+    selectAll.checked = all.length > 0 && checked.length === all.length;
+    selectAll.indeterminate = checked.length > 0 && checked.length < all.length;
+  }
+
+  selectAll.addEventListener('change', function () {
+    $$('#rows .row-check:not(:disabled)').forEach(function (c) { c.checked = selectAll.checked; });
+    syncSelection();
+  });
+
+  rowsWrap.addEventListener('change', function (e) {
+    if (e.target.classList.contains('row-check')) syncSelection();
+  });
+
+  $('#btn-clear').addEventListener('click', function () {
+    $$('#rows .row-check').forEach(function (c) { c.checked = false; });
+    syncSelection();
+    announce('Selection cleared');
+  });
+
+  $('#btn-rename').addEventListener('click', function () {
+    var n = $$('#rows .row-check:checked').length;
+    announce(n + ' file(s) queued for rename');
+  });
+
+  /* -------------------------------------------------------------- sorting */
+  function sortRows() {
+    var list = rows.slice();
+    list.sort(function (a, b) {
+      var r = 0;
+      if (sortKey === 'confidence') {
+        r = parseInt(a.getAttribute('data-conf'), 10) - parseInt(b.getAttribute('data-conf'), 10);
+      } else if (sortKey === 'year') {
+        r = parseInt(a.getAttribute('data-year'), 10) - parseInt(b.getAttribute('data-year'), 10);
+      } else if (sortKey === 'name') {
+        r = a.getAttribute('data-name').localeCompare(b.getAttribute('data-name'));
+      } else if (sortKey === 'platform') {
+        r = a.getAttribute('data-platform').localeCompare(b.getAttribute('data-platform')) ||
+            a.getAttribute('data-name').localeCompare(b.getAttribute('data-name'));
+      }
+      return r * sortDir;
+    });
+    list.forEach(function (r) { rowsWrap.appendChild(r); });
+  }
+
+  function setDir(dir) {
+    sortDir = dir;
+    sortDirBtn.textContent = dir === -1 ? '↓' : '↑';
+    sortDirBtn.setAttribute('aria-pressed', dir === -1 ? 'true' : 'false');
+    sortDirBtn.setAttribute('aria-label', 'Sort direction: ' + (dir === -1 ? 'descending' : 'ascending'));
+    var labels = {
+      confidence: ['Confidence (low → high)', 'Confidence (high → low)'],
+      name: ['Original file (Z → A)', 'Original file (A → Z)'],
+      year: ['Year (old → new)', 'Year (new → old)'],
+      platform: ['Platform (Z → A)', 'Platform (A → Z)']
+    };
+    var pair = labels[sortKey];
+    if (pair) {
+      var opt = sortSel.options[sortSel.selectedIndex];
+      opt.textContent = dir === -1 ? pair[1] : pair[0];
+    }
+  }
+
+  sortSel.addEventListener('change', function () {
+    sortKey = this.value;
+    setDir(sortKey === 'confidence' || sortKey === 'year' ? -1 : 1);
+    sortRows();
+  });
+
+  sortDirBtn.addEventListener('click', function () {
+    setDir(sortDir === -1 ? 1 : -1);
+    sortRows();
+  });
+
+  /* ------------------------------------------------------------ shortcuts */
+  document.addEventListener('keydown', function (e) {
+    var t = e.target;
+    var typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA');
+    var inField = typing && t.type !== 'checkbox';
+
+    if ((e.metaKey || e.ctrlKey) && (e.key === 'k' || e.key === 'K')) {
+      e.preventDefault(); cmd.focus(); cmd.select(); openPalette(); return;
+    }
+    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+      e.preventDefault();
+      announce($$('#rows .row-check:checked').length + ' file(s) queued for rename');
+      return;
+    }
+    if (e.key === '/' && !inField) {
+      e.preventDefault(); cmd.focus(); openPalette(); return;
+    }
+    if (e.altKey && (e.key === 'x' || e.key === 'X')) {
+      var row = t && t.closest ? t.closest('#rows tr') : null;
+      if (row) {
+        var cb = row.querySelector('.row-check');
+        if (cb && !cb.disabled) { e.preventDefault(); cb.checked = !cb.checked; syncSelection(); }
+      }
+      return;
+    }
+    if (e.key === 'Escape') { closePalette(); closeMenu(); return; }
+    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && t && t.classList.contains('pn')) {
+      e.preventDefault();
+      var inputs = $$('#rows .pn');
+      var i = inputs.indexOf(t);
+      var j = e.key === 'ArrowDown' ? i + 1 : i - 1;
+      if (inputs[j]) { inputs[j].focus(); inputs[j].select(); }
+      return;
+    }
+    if (e.key === 'Enter' && t && t.classList.contains('pn')) {
+      e.preventDefault();
+      t.blur();
+      announce('Proposed name committed for ' + t.getAttribute('aria-label'));
+    }
+  });
+
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest('.cmdwrap')) closePalette();
+    if (!e.target.closest('.addfilter')) closeMenu();
+  });
+
+  /* --------------------------------------------------------------- start */
+  syncSelection();
+  apply();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,861 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nexus ROMs — 05 Cover gallery</title>
+<style>
+  :root {
+    --bg-deep: #020617;
+    --bg-surface: #0f172a;
+    --primary: #5eead4;
+    --primary-glow: rgba(94, 234, 212, 0.4);
+    --secondary: #8b5cf6;
+    --accent: #f472b6;
+    --text-primary: #f8fafc;
+    --text-secondary: #94a3b8;
+    --text-muted: #64748b;
+    --success: #2dd4bf;
+    --error: #fb7185;
+    --warning: #fbbf24;
+    --glass-bg: rgba(15, 23, 42, 0.65);
+    --glass-border: rgba(255, 255, 255, 0.08);
+    --glass-border-light: rgba(94, 234, 212, 0.2);
+    --inner-glow: inset 0 1px 1px 0 rgba(255, 255, 255, 0.05);
+    --focus: #f8fafc;
+    --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --ease: cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    width: 1440px;
+    font-family: var(--font-sans);
+    background: var(--bg-deep);
+    background-image:
+      radial-gradient(circle at 8% -10%, rgba(94, 234, 212, 0.07) 0%, transparent 42%),
+      radial-gradient(circle at 100% 110%, rgba(139, 92, 246, 0.10) 0%, transparent 45%);
+    color: var(--text-primary);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3, p, ul, li, figure { margin: 0; padding: 0; }
+  ul { list-style: none; }
+  button { font-family: inherit; cursor: pointer; }
+  input, select { font-family: inherit; }
+  .mono { font-family: var(--font-mono); }
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+
+  /* Focus ring is deliberately white, never the teal used for selection. */
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 8px; }
+  input[type="checkbox"]:focus-visible { outline: none; }
+
+  .app { display: flex; flex-direction: column; height: 856px; overflow: hidden; }
+
+  /* ── Header ─────────────────────────────────────────────── */
+  .topbar {
+    display: flex; align-items: center; gap: 22px; flex: none;
+    padding: 10px 24px;
+    background: rgba(2, 6, 23, 0.72);
+    backdrop-filter: blur(18px);
+    border-bottom: 1px solid var(--glass-border);
+  }
+  .brand { display: flex; align-items: center; gap: 11px; flex: none; }
+  .brand-mark {
+    width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center;
+    background: linear-gradient(135deg, rgba(94,234,212,0.24), rgba(139,92,246,0.24));
+    border: 1px solid var(--glass-border-light);
+    box-shadow: 0 0 12px var(--primary-glow);
+  }
+  .brand-name { font-size: 0.98rem; font-weight: 700; letter-spacing: -0.01em; line-height: 1.15; }
+  .brand-sub { font-size: 0.66rem; color: var(--text-secondary); line-height: 1.2; }
+
+  .tabs { display: flex; gap: 4px; flex: none; background: rgba(0,0,0,0.35); padding: 4px; border-radius: 12px; border: 1px solid var(--glass-border); }
+  .tab {
+    padding: 6px 15px; border-radius: 9px; border: none; background: transparent;
+    color: var(--text-secondary); font-size: 0.82rem; font-weight: 600;
+    transition: background 0.2s var(--ease), color 0.2s var(--ease);
+  }
+  .tab:hover { color: var(--text-primary); background: rgba(255,255,255,0.05); }
+  .tab[aria-current="page"] { background: rgba(94,234,212,0.14); color: var(--primary); box-shadow: inset 0 0 0 1px var(--glass-border-light); }
+
+  .folder {
+    display: flex; align-items: center; gap: 10px; margin-left: auto; min-width: 0;
+    background: rgba(0,0,0,0.32); border: 1px solid var(--glass-border); border-radius: 12px;
+    padding: 7px 8px 7px 12px;
+  }
+  .folder-label { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-secondary); flex: none; }
+  .folder-path { font-size: 0.78rem; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .icon-btn {
+    display: grid; place-items: center; width: 30px; height: 30px; flex: none;
+    border-radius: 9px; background: rgba(255,255,255,0.06); border: 1px solid var(--glass-border); color: var(--text-primary);
+    transition: background 0.2s var(--ease);
+  }
+  .icon-btn:hover { background: rgba(255,255,255,0.12); }
+
+  .engine { display: flex; align-items: center; gap: 10px; flex: none; }
+  .status-pill {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 7px 14px; border-radius: 9999px; font-size: 0.78rem; font-weight: 600; white-space: nowrap;
+    background: rgba(148,163,184,0.10); border: 1px solid rgba(148,163,184,0.30); color: var(--text-primary);
+  }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-secondary); box-shadow: 0 0 8px rgba(148,163,184,0.6); }
+  .engine-note { font-size: 0.72rem; color: var(--text-secondary); white-space: nowrap; }
+
+  /* ── Gallery toolbar ────────────────────────────────────── */
+  main { flex: 1; display: flex; flex-direction: column; min-height: 0; padding: 12px 24px 8px; }
+  .toolbar { flex: none; margin-bottom: 12px; }
+  .toolbar-row { display: flex; align-items: center; gap: 14px; }
+  .toolbar-row + .toolbar-row { margin-top: 9px; }
+  .gallery-title { font-size: 1.18rem; font-weight: 700; display: flex; align-items: center; gap: 10px; letter-spacing: -0.01em; }
+  .gallery-title::before { content: ""; width: 4px; height: 18px; background: var(--primary); border-radius: 4px; }
+  .gallery-count { font-size: 0.78rem; color: var(--text-secondary); }
+  .search {
+    display: flex; align-items: center; gap: 8px; margin-left: auto; flex: none; width: 300px;
+    background: rgba(0,0,0,0.32); border: 1px solid var(--glass-border); border-radius: 10px; padding: 6px 12px;
+  }
+  .search input { flex: 1; min-width: 0; background: transparent; border: none; color: var(--text-primary); font-size: 0.82rem; }
+  .search input:focus { outline: none; }
+  .search input::placeholder { color: var(--text-secondary); }
+  .search:focus-within { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(94,234,212,0.18); }
+  .sort {
+    flex: none; background: rgba(0,0,0,0.32); border: 1px solid var(--glass-border); border-radius: 10px;
+    color: var(--text-primary); font-size: 0.78rem; padding: 6px 10px;
+  }
+  .chip {
+    display: inline-flex; align-items: center; gap: 7px; padding: 5px 12px; border-radius: 9999px;
+    font-size: 0.76rem; font-weight: 600;
+    background: rgba(255,255,255,0.04); border: 1px solid var(--glass-border); color: var(--text-secondary);
+    transition: background 0.2s var(--ease), color 0.2s var(--ease), border-color 0.2s var(--ease);
+  }
+  .chip:hover { color: var(--text-primary); background: rgba(255,255,255,0.08); }
+  .chip[aria-pressed="true"] { background: rgba(94,234,212,0.14); border-color: var(--glass-border-light); color: var(--primary); }
+  .chip .n { font-family: var(--font-mono); font-size: 0.72rem; opacity: 0.85; font-weight: 500; }
+  .toolbar-stats { margin-left: auto; font-size: 0.74rem; color: var(--text-secondary); white-space: nowrap; }
+  .toolbar-stats b { color: var(--text-primary); font-weight: 700; }
+
+  /* ── Tile grid ──────────────────────────────────────────── */
+  .grid-wrap { position: relative; flex: 1; min-height: 0; }
+  .grid-wrap::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 34px; pointer-events: none;
+    background: linear-gradient(to top, rgba(2,6,23,0.92), rgba(2,6,23,0));
+  }
+  .grid {
+    display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: max-content; gap: 18px;
+    height: 100%; overflow-y: auto; padding: 2px 6px 12px 2px; align-content: start;
+    scrollbar-width: thin; scrollbar-color: rgba(148,163,184,0.38) rgba(255,255,255,0.05);
+  }
+  .grid::-webkit-scrollbar { width: 10px; }
+  .grid::-webkit-scrollbar-track { background: rgba(255,255,255,0.04); border-radius: 9999px; }
+  .grid::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.38); border-radius: 9999px; }
+
+  .tile {
+    position: relative; display: flex; flex-direction: column; overflow: hidden;
+    background: linear-gradient(180deg, rgba(23,34,58,0.95), rgba(13,20,36,0.95));
+    border: 1px solid rgba(255,255,255,0.10); border-radius: 12px;
+    box-shadow: var(--inner-glow);
+    transition: transform 0.2s var(--ease), border-color 0.2s var(--ease), box-shadow 0.2s var(--ease);
+  }
+  .tile[hidden] { display: none; }
+  .tile:hover { transform: translateY(-2px); box-shadow: 0 20px 34px -20px rgba(0,0,0,0.85); }
+  .tile.is-selected {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 1px var(--primary), 0 18px 34px -18px rgba(94,234,212,0.45), var(--inner-glow);
+  }
+  .tile[data-state="conflict"] { border-color: rgba(251,191,36,0.55); background: linear-gradient(180deg, rgba(56,43,12,0.96), rgba(26,20,10,0.96)); }
+  .tile[data-state="error"] { border-color: rgba(251,113,133,0.5); background: linear-gradient(180deg, rgba(58,21,32,0.96), rgba(27,13,20,0.96)); }
+
+  /* Cover artwork — pure CSS/SVG, one gradient + one motif + one monogram per title */
+  .cover {
+    position: relative; flex: none; height: 145px; overflow: hidden;
+    background:
+      radial-gradient(120% 100% at 18% 8%, rgba(255,255,255,0.30), rgba(255,255,255,0) 58%),
+      linear-gradient(135deg, var(--c1) 0%, var(--c2) 100%);
+    border-bottom: 1px solid rgba(2,6,23,0.55);
+  }
+  .cover::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background:
+      repeating-linear-gradient(0deg, rgba(2,6,23,0.16) 0 1px, rgba(2,6,23,0) 1px 3px),
+      radial-gradient(120% 110% at 50% 40%, rgba(2,6,23,0) 45%, rgba(2,6,23,0.55) 100%);
+  }
+  .cover-art { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .cover-top {
+    position: absolute; inset: 0 0 auto 0; padding: 8px 12px;
+    background: linear-gradient(to bottom, rgba(2,6,23,0.60), rgba(2,6,23,0));
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;
+  }
+  .cover-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .provider {
+    font-family: var(--font-mono); font-size: 0.62rem; letter-spacing: 0.10em; text-transform: uppercase;
+    color: rgba(255,255,255,0.92); white-space: nowrap; text-shadow: 0 1px 4px rgba(2,6,23,0.8);
+  }
+  .cover-bottom {
+    position: absolute; inset: auto 0 0 0; padding: 22px 12px 9px;
+    background: linear-gradient(to top, rgba(2,6,23,0.92) 0%, rgba(2,6,23,0.62) 46%, rgba(2,6,23,0) 100%);
+  }
+  .monogram-row { display: flex; align-items: baseline; gap: 9px; margin-bottom: 8px; }
+  .monogram {
+    font-size: 2.1rem; font-weight: 800; letter-spacing: -0.05em; line-height: 0.95;
+    color: #ffffff; text-shadow: 0 2px 12px rgba(2,6,23,0.75);
+  }
+  .cover-year { font-family: var(--font-mono); font-size: 0.74rem; color: rgba(255,255,255,0.88); letter-spacing: 0.04em; }
+  .cover-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tag {
+    display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 9999px;
+    font-size: 0.68rem; font-weight: 700; letter-spacing: 0.02em; border: 1px solid transparent; white-space: nowrap;
+  }
+  .tag-platform { background: rgba(2,6,23,0.82); border-color: rgba(255,255,255,0.34); color: #ffffff; }
+  .tag-region { background: rgba(2,6,23,0.82); border-color: rgba(255,255,255,0.20); color: #e2e8f0; }
+
+  /* Tiles without cover art in the database */
+  .cover-empty {
+    background:
+      repeating-linear-gradient(135deg, rgba(255,255,255,0.045) 0 8px, rgba(255,255,255,0) 8px 16px),
+      linear-gradient(150deg, #111c31 0%, #0a1120 100%);
+  }
+  .cover-empty .monogram {
+    font-size: 2.4rem; color: transparent;
+    -webkit-text-stroke: 2px rgba(148,163,184,0.85);
+  }
+  .empty-stamp {
+    position: absolute; top: 10px; right: 12px; z-index: 1;
+    font-family: var(--font-mono); font-size: 0.58rem; letter-spacing: 0.14em; text-transform: uppercase;
+    color: #e2e8f0; background: rgba(2,6,23,0.72); border: 1px solid rgba(255,255,255,0.20);
+    border-radius: 9999px; padding: 3px 10px;
+  }
+
+  /* Selection handle */
+  .tile-check {
+    position: absolute; top: 9px; left: 9px; z-index: 2;
+    width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center;
+    background: rgba(2,6,23,0.78); border: 1px solid rgba(255,255,255,0.30);
+  }
+  .tile-check:focus-within { outline: 3px solid var(--focus); outline-offset: 3px; }
+  .tile-check input[type="checkbox"] { width: 15px; height: 15px; accent-color: var(--primary); cursor: pointer; }
+  .tile-check input[type="checkbox"]:disabled { cursor: not-allowed; }
+  .tile-check.is-disabled { border-color: rgba(251,113,133,0.55); background: rgba(2,6,23,0.86); }
+
+  /* State ribbon over the artwork */
+  .ribbon {
+    position: absolute; top: 0; right: 0; z-index: 2;
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 11px 5px 12px; font-size: 0.66rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase;
+    border-bottom-left-radius: 10px;
+  }
+  .ribbon-warn { background: var(--warning); color: #1c1206; }
+  .ribbon-err { background: var(--error); color: #2a0810; }
+
+  .tile-body { display: flex; flex-direction: column; gap: 7px; padding: 10px 12px 11px; flex: 1; }
+  .tile-title {
+    font-size: 0.9rem; font-weight: 700; line-height: 1.2; color: var(--text-primary);
+    min-height: 2.4em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .tile-meta {
+    font-size: 0.72rem; line-height: 1.35; color: var(--text-secondary); min-height: 2.7em;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .tile-meta .mono { font-size: 0.7rem; }
+  .reason { display: flex; gap: 6px; align-items: flex-start; }
+  .reason .ico { flex: none; font-weight: 700; }
+  .reason-warn { color: var(--warning); }
+  .reason-err { color: var(--error); }
+  .tile-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 9999px;
+    font-size: 0.7rem; font-weight: 700; border: 1px solid transparent; white-space: nowrap;
+  }
+  .badge-ready { color: var(--success); background: rgba(45,212,191,0.12); border-color: rgba(45,212,191,0.34); }
+  .badge-warn { color: var(--warning); background: rgba(251,191,36,0.14); border-color: rgba(251,191,36,0.38); }
+  .badge-err { color: var(--error); background: rgba(251,113,133,0.14); border-color: rgba(251,113,133,0.38); }
+  .conf { display: flex; align-items: center; gap: 7px; }
+  .conf-bar { width: 42px; height: 5px; border-radius: 9999px; background: rgba(255,255,255,0.12); overflow: hidden; }
+  .conf-bar > span { display: block; height: 100%; background: var(--primary); border-radius: 9999px; }
+  .conf-val { font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-primary); }
+  .tile[data-state="conflict"] .conf-bar > span { background: var(--warning); }
+  .tile[data-state="error"] .conf-bar > span { background: var(--error); }
+
+  /* ── Bulk action bar (pinned) ────────────────────────────── */
+  .bulkbar {
+    flex: none; display: flex; align-items: center; gap: 18px;
+    padding: 11px 24px; border-top: 1px solid var(--glass-border);
+    background: rgba(2, 6, 23, 0.92); backdrop-filter: blur(16px);
+    box-shadow: 0 -18px 34px -22px rgba(0,0,0,0.9);
+  }
+  .bulk-count { font-size: 0.92rem; font-weight: 600; color: var(--text-primary); white-space: nowrap; }
+  .bulk-count strong { font-family: var(--font-mono); font-size: 1.05rem; color: var(--primary); }
+  .bulk-note { font-size: 0.76rem; color: var(--text-secondary); }
+  .bulk-actions { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px; padding: 9px 18px; border-radius: 12px;
+    font-weight: 700; font-size: 0.85rem; border: none;
+    transition: transform 0.2s var(--ease), box-shadow 0.2s var(--ease), background 0.2s var(--ease);
+  }
+  .btn-primary { background: linear-gradient(135deg, var(--primary), #2dd4bf); color: var(--bg-deep); box-shadow: 0 8px 20px -6px var(--primary-glow); }
+  .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 12px 24px -6px var(--primary-glow); }
+  .btn-ghost { background: rgba(255,255,255,0.05); color: var(--text-primary); border: 1px solid var(--glass-border); }
+  .btn-ghost:hover { background: rgba(255,255,255,0.11); }
+  .btn-ghost:disabled { color: var(--text-muted); cursor: not-allowed; background: rgba(255,255,255,0.03); }
+  .btn-count {
+    font-family: var(--font-mono); font-size: 0.76rem; font-weight: 700;
+    background: rgba(2,6,23,0.22); border-radius: 9999px; padding: 2px 9px;
+  }
+
+  /* ── Caption band ───────────────────────────────────────── */
+  .caption-band {
+    display: flex; justify-content: space-between; align-items: center; gap: 16px;
+    padding: 11px 24px; border-top: 1px solid rgba(255,255,255,0.08); background: rgba(2,6,23,0.92);
+    font-size: 0.74rem; color: #94a3b8;
+  }
+  .caption-band strong { color: #f8fafc; font-weight: 700; }
+  .caption-band .meta { font-family: ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size: 0.66rem; color: #64748b; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+    .tile:hover, .btn-primary:hover { transform: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5eead4" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 2 7l10 5 10-5-10-5Z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></svg>
+      </span>
+      <div>
+        <p class="brand-name">Nexus ROMs</p>
+        <p class="brand-sub">Cover gallery</p>
+      </div>
+    </div>
+
+    <nav class="tabs" aria-label="Primary">
+      <button class="tab" type="button">Scan</button>
+      <button class="tab" type="button" aria-current="page">Results</button>
+      <button class="tab" type="button">Settings</button>
+    </nav>
+
+    <div class="folder">
+      <span class="folder-label" id="folder-label">Source folder</span>
+      <span class="folder-path mono" aria-labelledby="folder-label">/home/lenovomint/ROMs/Nintendo</span>
+      <button class="icon-btn" type="button" aria-label="Choose folder">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/></svg>
+      </button>
+    </div>
+
+    <div class="engine">
+      <span class="status-pill"><span class="status-dot" aria-hidden="true"></span>System status: Idle</span>
+      <span class="engine-note mono">8 / 2,048 processed</span>
+    </div>
+  </header>
+
+  <main>
+    <div class="toolbar">
+      <div class="toolbar-row">
+        <h1 class="gallery-title">Cover gallery</h1>
+        <span class="gallery-count">12 of 2,048 files in the library</span>
+        <div class="search">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="color:#94a3b8;flex:none"><path d="m21 21-4.3-4.3"/><circle cx="11" cy="11" r="7"/></svg>
+          <label class="sr-only" for="search">Search titles, platforms and regions</label>
+          <input type="search" id="search" placeholder="Search titles, platforms…" autocomplete="off">
+        </div>
+        <label class="sr-only" for="sort">Sort gallery</label>
+        <select class="sort" id="sort">
+          <option>Sort: Newest first</option>
+          <option>Sort: Title A–Z</option>
+          <option>Sort: Platform</option>
+          <option>Sort: Confidence</option>
+        </select>
+      </div>
+      <div class="toolbar-row">
+        <button class="chip" type="button" data-filter="all" aria-pressed="true">All <span class="n">12</span></button>
+        <button class="chip" type="button" data-filter="ready" aria-pressed="false">Ready <span class="n">10</span></button>
+        <button class="chip" type="button" data-filter="conflict" aria-pressed="false">Conflict <span class="n">1</span></button>
+        <button class="chip" type="button" data-filter="failed" aria-pressed="false">Failed <span class="n">1</span></button>
+        <button class="chip" type="button" data-filter="nocover" aria-pressed="false">No cover art <span class="n">3</span></button>
+        <p class="toolbar-stats"><b>10</b> ready · <b>1</b> conflict · <b>1</b> failed · <b>2,036</b> still queued · 4.2 files/s</p>
+      </div>
+    </div>
+
+    <div class="grid-wrap">
+      <ul class="grid" id="grid" role="list" aria-label="Identified ROM covers">
+
+        <!-- 1 · Metal Gear Solid — failed -->
+        <li class="tile" data-state="error" data-cover="none" data-search="metal gear solid playstation usa 1998"
+            aria-labelledby="t-mgs" aria-describedby="d-mgs">
+          <div class="cover" style="--c1:#334155; --c2:#64748b;">
+            <svg class="cover-art" viewBox="0 0 320 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+              <circle cx="244" cy="72" r="56" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="4" stroke-dasharray="26 16"/>
+              <path d="M244 4v26M244 114v26M176 72h26M286 72h26" stroke="rgba(255,255,255,0.20)" stroke-width="4" stroke-linecap="round"/>
+              <rect x="234" y="62" width="20" height="18" rx="3" fill="rgba(255,255,255,0.34)"/>
+              <path d="M239 62v-5a5 5 0 0 1 10 0v5" fill="none" stroke="rgba(255,255,255,0.34)" stroke-width="3"/>
+            </svg>
+            <div class="cover-bottom">
+              <div class="monogram-row"><span class="monogram">MG</span><span class="cover-year">1998</span></div>
+              <div class="cover-foot"><div class="cover-chips">
+                <span class="tag tag-platform">PlayStation</span>
+                <span class="tag tag-region">USA</span>
+              </div><span class="provider">TheGamesDB</span></div></div>
+          </div>
+          <span class="ribbon ribbon-err" aria-hidden="true">✕ Failed</span>
+          <label class="tile-check is-disabled">
+            <input type="checkbox" disabled aria-label="Metal Gear Solid cannot be selected, the file is locked by another process">
+            <span class="sr-only">Metal Gear Solid cannot be selected, the file is locked by another process</span>
+          </label>
+          <div class="tile-body">
+            <h3 class="tile-title" id="t-mgs">Metal Gear Solid</h3>
+            <p class="tile-meta"><span class="reason reason-err"><span class="ico" aria-hidden="true">✕</span><span id="d-mgs">File is locked by another process, so it is left untouched.</span></span></p>
+            <div class="tile-foot">
+              <span class="badge badge-err">✕ Failed</span>
+              <span class="conf" title="Confidence 81 percent"><span class="conf-bar" aria-hidden="true"><span style="width:81%"></span></span><span class="conf-val">81%</span></span>
+            </div>
+          </div>
+        </li>
+
+        <!-- 2 · Castlevania — selected -->
+        <li class="tile is-selected" data-state="identified" data-cover="art" data-search="castlevania symphony of the night playstation usa 1997"
+            aria-labelledby="t-castle" aria-describedby="d-castle">
+          <div class="cover" style="--c1:#450a0a; --c2:#b91c1c;">
+            <svg class="cover-art" viewBox="0 0 320 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+              <path d="M186 150V74c0-38 30-64 64-64s64 26 64 64v76z" fill="rgba(255,255,255,0.12)"/>
+              <path d="M34 46c11-11 24-13 37-6l9 11 9-11c13-7 26-5 37 6-9-2-16 0-21 7l-25 27-25-27c-5-7-12-9-21-7z" fill="rgba(255,255,255,0.20)"/>
+              <circle cx="230" cy="62" r="4" fill="rgba(2,6,23,0.55)"/>
+              <circle cx="266" cy="62" r="4" fill="rgba(2,6,23,0.55)"/>
+            </svg>
+            <div class="cover-bottom">
+              <div class="monogram-row"><span class="monogram">CS</span><span class="cover-year">1997</span></div>
+              <div class="cover-foot"><div class="cover-chips">
+                <span class="tag tag-platform">PlayStation</span>
+                <span class="tag tag-region">USA</span>
+              </div><span class="provider">TheGamesDB</span></div></div>
+          </div>
+          <label class="tile-check">
+            <input type="checkbox" checked>
+            <span class="sr-only">Select Castlevania - Symphony of the Night, 88 percent confidence</span>
+          </label>
+          <div class="tile-body">
+            <h3 class="tile-title" id="t-castle">Castlevania - Symphony of the Night</h3>
+            <p class="tile-meta mono" id="d-castle" title="Castlevania - Symphony of the Night (USA) (1997).zip">Castlevania - Symphony of the Night (USA) (1997).zip</p>
+            <div class="tile-foot">
+              <span class="badge badge-ready">✓ Ready</span>
+              <span class="conf" title="Confidence 88 percent"><span class="conf-bar" aria-hidden="true"><span style="width:88%"></span></span><span class="conf-val">88%</span></span>
+            </div>
+          </div>
+        </li>
+
+        <!-- 3 · Final Fantasy VII — conflict -->
+        <li class="tile" data-state="conflict" data-cover="art" data-search="final fantasy vii playstation usa 1997"
+            aria-labelledby="t-ff7" aria-describedby="d-ff7">
+          <div class="cover" style="--c1:#4338ca; --c2:#a78bfa;">
+            <svg class="cover-art" viewBox="0 0 320 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+              <path d="M240 8l58 58-58 30-58-30z" fill="rgba(255,255,255,0.22)"/>
+              <path d="M240 36l38 38-38 18-38-18z" fill="rgba(2,6,23,0.28)"/>
+              <path d="M240 56l20 20-20 10-20-10z" fill="rgba(255,255,255,0.26)"/>
+              <path d="M0 150L320 10v40L40 150z" fill="rgba(255,255,255,0.08)"/>
+            </svg>
+            <div class="cover-bottom">
+              <div class="monogram-row"><span class="monogram">FF</span><span class="cover-year">1997</span></div>
+              <div class="cover-foot"><div class="cover-chips">
+                <span class="tag tag-platform">PlayStation</span>
+                <span class="tag tag-region">USA</span>
+              </div><span class="provider">TheGamesDB</span></div></div>
+          </div>
+          <span class="ribbon ribbon-warn" aria-hidden="true">⚠ Conflict</span>
+          <label class="tile-check is-disabled">
+            <input type="checkbox" disabled aria-label="Final Fantasy VII cannot be selected, the target file already exists">
+            <span class="sr-only">Final Fantasy VII cannot be selected, the target file already exists</span>
+          </label>
+          <div class="tile-body">
+            <h3 class="tile-title" id="t-ff7">Final Fantasy VII</h3>
+            <p class="tile-meta"><span class="reason reason-warn"><span class="ico" aria-hidden="true">⚠</span><span id="d-ff7">Target file already exists in the destination folder.</span></span></p>
+            <div class="tile-foot">
+              <span class="badge badge-warn">⚠ Conflict</span>
+              <span class="conf" title="Confidence 91 percent"><span class="conf-bar" aria-hidden="true"><span style="width:91%"></span></span><span class="conf-val">91%</span></span>
+            </div>
+          </div>
+        </li>
+
+        <!-- 4 · Pokémon Red — selected -->
+        <li class="tile is-selected" data-state="identified" data-cover="art" data-search="pokemon red version game boy usa europe 1996"
+            aria-labelledby="t-poke" aria-describedby="d-poke">
+          <div class="cover" style="--c1:#15803d; --c2:#a3e635;">
+            <svg class="cover-art" viewBox="0 0 320 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+              <g fill="rgba(255,255,255,0.18)">
+                <rect x="214" y="22" width="22" height="22"/><rect x="238" y="22" width="22" height="22"/>
+                <rect x="226" y="46" width="22" height="22"/><rect x="250" y="46" width="22" height="22"/>
+                <rect x="214" y="70" width="22" height="22"/>
+              </g>
+              <rect x="238" y="46" width="22" height="22" fill="rgba(2,6,23,0.35)"/>
+            </svg>
+            <div class="cover-bottom">
+              <div class="monogram-row"><span class="monogram">PR</span><span class="cover-year">1996</span></div>
+              <div class="cover-foot"><div class="cover-chips">
+                <span class="tag tag-platform">Game Boy</span>
+                <span class="tag tag-region">USA, Europe</span>
+              </div><span class="provider">ScreenScraper</span></div></div>
+          </div>
+          <label class="tile-check">
+            <input type="checkbox" checked>
+            <span class="sr-only">Select Pokémon - Red Version, 99 percent confidence</span>
+          </label>
+          <div class="tile-body">
+            <h3 class="tile-title" id="t-poke">Pokémon - Red Version</h3>
+            <p class="tile-meta mono" id="d-poke" title="Pokémon - Red Version (USA, Europe) (1996).gb">Pokémon - Red Version (USA, Europe) (1996).gb</p>
+            <div class="tile-foot">
+              <span class="badge badge-ready">✓ Ready</span>
+              <span class="conf" title="Confidence 99 percent"><span class="conf-bar" aria-hidden="true"><span style="width:99%"></span></span><span class="conf-val">99%</span></span>
+            </div>
+          </div>
+        </li>
+
+        <!-- 5 · Chrono Trigger — selected -->
+        <li class="tile is-selected" data-state="identified" data-cover="art" data-search="chrono trigger snes usa 1995"
+            aria-labelledby="t-chrono" aria-describedby="d-chrono">
+          <div class="cover" style="--c1:#1e3a8a; --c2:#818cf8;">
+            <svg class="cover-art" viewBox="0 0 320 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+              <circle cx="244" cy="70" r="54" fill="none" stroke="rgba(255,255,255,0.24)" stroke-width="5"/>
+              <circle cx="244" cy="70" r="42" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="2"/>
+              <path d="M244 70V32M244 70l26 15" stroke="rgba(255,255,255,0.52)" stroke-width="5" stroke-linecap="round"/>
+              <circle cx="244" cy="70" r="5" fill="rgba(255,255,255,0.6)"/>
+            </svg>
+            <div class="cover-bottom">
+              <div class="monogram-row"><span class="monogram">CT</span><span class="cover-year">1995</span></div>
+              <div class="cover-foot"><div class="cover-chips">
+                <span class="tag tag-platform">SNES</span>
+                <span class="tag tag-region">USA</span>
+              </div><span class="provider">ScreenScraper</span></div></div>
+          </div>
+          <label class="tile-check">
+            <input type="checkbox" checked>
+            <span class="sr-only">Select Chrono Trigger, 96 percent confidence</span>
+          </label>
+          <div class="tile-body">
+            <h3 class="tile-title" id="t-chrono">Chrono Trigger</h3>
+            <p class="tile-meta mono" id="d-chrono" title="Chrono Trigger (USA) (1995).sfc">Chrono Trigger (USA) (1995).sfc</p>
+            <div class="tile-foot">
+              <span class="badge badge-ready">✓ Ready</span>
+              <span class="conf" title="Confidence 96 percent"><span class="conf-bar" aria-hidden="true"><span style="width:96%"></span></span><span class="conf-val">96%</span></span>
+            </div>
+          </div>
+        </li>
+
+        <!-- 6 · Donkey Kong Country 2 — selected, no cover art -->
+        <li class="tile is-selected" data-state="identified" data-cover="none" data-search="donkey kong country 2 snes usa 1995"
+            aria-labelledby="t-dkc" aria-describedby="d-dkc">
+          <div class="cover cover-empty"><span class="empty-stamp">No cover art</span>
+            <div class="cover-bottom">
+              <div class="monogram-row"><span class="monogram">DK</span><span class="cover-year">1995</span></div>
+              <div class="cover-foot"><div class="cover-chips">
+                <span class="tag tag-platform">SNES</span>
+                <span class="tag tag-region">USA</span>
+              </div><span class="provider">ScreenScraper</span></div></div>
+          </div>
+          <label class="tile-check">
+            <input type="checkbox" checked>
+            <span class="sr-only">Select Donkey Kong Country 2, 97 percent confidence, no cover art</span>
+          </label>
+          <div class="tile-body">
+            <h3 class="tile-title" id="t-dkc">Donkey Kong Country 2</h3>
+            <p class="tile-meta mono" id="d-dkc" title="Donkey Kong Country 2 (USA) (1995).sfc">Donkey Kong Country 2 (USA) (1995).sfc</p>
+            <div class="tile-foot">
+              <span class="badge badge-ready">✓ Ready</span>
+              <span class="conf" title="Confidence 97 percent"><span class="conf-bar" aria-hidden="true"><span style="width:97%"></span></span><span class="conf-val">97%</span></span>
+            </div>
+          </div>
+        </li>
+
+        <!-- 7 · Street Fighter II Turbo — selected, no cover art -->
+        <li class="tile is-selected" data-state="identified" data-cover="none" data-search="street fighter ii turbo snes usa 1993"
+            aria-labelledby="t-sf2" aria-describedby="d-sf2">
+          <div class="cover cover-empty"><span class="empty-stamp">No cover art</span>
+            <div class="cover-bottom">
+              <div class="monogram-row"><span class="monogram">SF</span><span class="cover-year">1993</span></div>
+              <div class="cover-foot"><div class="cover-chips">
+                <span class="tag tag-platform">SNES</span>
+                <span class="tag tag-region">USA</span>
+              </div><span class="provider">ScreenScraper</span></div></div>
+          </div>
+          <label class="tile-check">
+            <input type="checkbox" checked>
+            <span class="sr-only">Select Street Fighter II Turbo, 92 percent confidence, no cover art</span>
+          </label>
+          <div class="tile-body">
+            <h3 class="tile-title" id="t-sf2">Street Fighter II Turbo</h3>
+            <p class="tile-meta mono" id="d-sf2" title="Street Fighter II Turbo (USA) (1993).sfc">Street Fighter II Turbo (USA) (1993).sfc</p>
+            <div class="tile-foot">
+              <span class="badge badge-ready">✓ Ready</span>
+              <span class="conf" title="Confidence 92 percent"><span class="conf-bar" aria-hidden="true"><span style="width:92%"></span></span><span class="conf-val">92%</span></span>
+            </div>
+          </div>
+        </li>
+
+        <!-- 8 · Sonic The Hedgehog 2 — selected -->
+        <li class="tile is-selected" data-state="identified" data-cover="art" data-search="sonic the hedgehog 2 genesis usa europe 1992"
+            aria-labelledby="t-sonic" aria-describedby="d-sonic">
+          <div class="cover" style="--c1:#0369a1; --c2:#22d3ee;">
+            <svg class="cover-art" viewBox="0 0 320 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+              <circle cx="248" cy="72" r="62" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="8"/>
+              <circle cx="248" cy="72" r="42" fill="none" stroke="rgba(255,255,255,0.18)" stroke-width="8"/>
+              <circle cx="248" cy="72" r="22" fill="rgba(255,255,255,0.14)"/>
+              <path d="M42 30l34 42-34 42" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M84 48l26 32-26 32" fill="none" stroke="rgba(255,255,255,0.18)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <div class="cover-bottom">
+              <div class="monogram-row"><span class="monogram">SH</span><span class="cover-year">1992</span></div>
+              <div class="cover-foot"><div class="cover-chips">
+                <span class="tag tag-platform">Genesis</span>
+                <span class="tag tag-region">USA, Europe</span>
+              </div><span class="provider">ScreenScraper</span></div></div>
+          </div>
+          <label class="tile-check">
+            <input type="checkbox" checked>
+            <span class="sr-only">Select Sonic The Hedgehog 2, 95 percent confidence</span>
+          </label>
+          <div class="tile-body">
+            <h3 class="tile-title" id="t-sonic">Sonic The Hedgehog 2</h3>
+            <p class="tile-meta mono" id="d-sonic" title="Sonic The Hedgehog 2 (USA, Europe) (1992).md">Sonic The Hedgehog 2 (USA, Europe) (1992).md</p>
+            <div class="tile-foot">
+              <span class="badge badge-ready">✓ Ready</span>
+              <span class="conf" title="Confidence 95 percent"><span class="conf-bar" aria-hidden="true"><span style="width:95%"></span></span><span class="conf-val">95%</span></span>
+            </div>
+          </div>
+        </li>
+
+        <!-- 9 · Tetris -->
+        <li class="tile" data-state="identified" data-cover="art" data-search="tetris nes world 1989"
+            aria-labelledby="t-tetris" aria-describedby="d-tetris">
+          <div class="cover" style="--c1:#7c3aed; --c2:#f472b6;">
+            <svg class="cover-art" viewBox="0 0 320 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+              <g fill="rgba(255,255,255,0.16)">
+                <rect x="214" y="16" width="24" height="24"/><rect x="240" y="16" width="24" height="24"/>
+                <rect x="227" y="42" width="24" height="24"/><rect x="253" y="42" width="24" height="24"/>
+                <rect x="240" y="68" width="24" height="24"/>
+                <rect x="214" y="94" width="24" height="24"/>
+              </g>
+            </svg>
+            <div class="cover-bottom">
+              <div class="monogram-row"><span class="monogram">TE</span><span class="cover-year">1989</span></div>
+              <div class="cover-foot"><div class="cover-chips">
+                <span class="tag tag-platform">NES</span>
+                <span class="tag tag-region">World</span>
+              </div><span class="provider">ScreenScraper</span></div></div>
+          </div>
+          <label class="tile-check">
+            <input type="checkbox">
+            <span class="sr-only">Select Tetris, 94 percent confidence</span>
+          </label>
+          <div class="tile-body">
+            <h3 class="tile-title" id="t-tetris">Tetris</h3>
+            <p class="tile-meta mono" id="d-tetris" title="Tetris (World) (1989).nes">Tetris (World) (1989).nes</p>
+            <div class="tile-foot">
+              <span class="badge badge-ready">✓ Ready</span>
+              <span class="conf" title="Confidence 94 percent"><span class="conf-bar" aria-hidden="true"><span style="width:94%"></span></span><span class="conf-val">94%</span></span>
+            </div>
+          </div>
+        </li>
+
+        <!-- 10 · Mega Man 2 -->
+        <li class="tile" data-state="identified" data-cover="art" data-search="mega man 2 nes usa 1988"
+            aria-labelledby="t-mm" aria-describedby="d-mm">
+          <div class="cover" style="--c1:#334155; --c2:#94a3b8;">
+            <svg class="cover-art" viewBox="0 0 320 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+              <rect x="212" y="24" width="78" height="58" rx="12" fill="rgba(255,255,255,0.16)"/>
+              <rect x="226" y="44" width="18" height="14" rx="4" fill="rgba(255,255,255,0.42)"/>
+              <rect x="258" y="44" width="18" height="14" rx="4" fill="rgba(255,255,255,0.42)"/>
+              <rect x="238" y="88" width="26" height="26" rx="5" fill="rgba(255,255,255,0.13)"/>
+              <path d="M196 44h16M292 44h16" stroke="rgba(255,255,255,0.20)" stroke-width="6" stroke-linecap="round"/>
+            </svg>
+            <div class="cover-bottom">
+              <div class="monogram-row"><span class="monogram">MM</span><span class="cover-year">1988</span></div>
+              <div class="cover-foot"><div class="cover-chips">
+                <span class="tag tag-platform">NES</span>
+                <span class="tag tag-region">USA</span>
+              </div><span class="provider">TheGamesDB</span></div></div>
+          </div>
+          <label class="tile-check">
+            <input type="checkbox">
+            <span class="sr-only">Select Mega Man 2, 89 percent confidence</span>
+          </label>
+          <div class="tile-body">
+            <h3 class="tile-title" id="t-mm">Mega Man 2</h3>
+            <p class="tile-meta mono" id="d-mm" title="Mega Man 2 (USA) (1988).nes">Mega Man 2 (USA) (1988).nes</p>
+            <div class="tile-foot">
+              <span class="badge badge-ready">✓ Ready</span>
+              <span class="conf" title="Confidence 89 percent"><span class="conf-bar" aria-hidden="true"><span style="width:89%"></span></span><span class="conf-val">89%</span></span>
+            </div>
+          </div>
+        </li>
+
+        <!-- 11 · Zelda II — no cover art -->
+        <li class="tile" data-state="identified" data-cover="none" data-search="zelda ii the adventure of link nes usa 1987"
+            aria-labelledby="t-zelda" aria-describedby="d-zelda">
+          <div class="cover cover-empty"><span class="empty-stamp">No cover art</span>
+            <div class="cover-bottom">
+              <div class="monogram-row"><span class="monogram">ZL</span><span class="cover-year">1987</span></div>
+              <div class="cover-foot"><div class="cover-chips">
+                <span class="tag tag-platform">NES</span>
+                <span class="tag tag-region">USA</span>
+              </div><span class="provider">ScreenScraper</span></div></div>
+          </div>
+          <label class="tile-check">
+            <input type="checkbox">
+            <span class="sr-only">Select Zelda II - The Adventure of Link, 97 percent confidence, no cover art</span>
+          </label>
+          <div class="tile-body">
+            <h3 class="tile-title" id="t-zelda">Zelda II - The Adventure of Link</h3>
+            <p class="tile-meta mono" id="d-zelda" title="Zelda II - The Adventure of Link (USA) (1987).nes">Zelda II - The Adventure of Link (USA) (1987).nes</p>
+            <div class="tile-foot">
+              <span class="badge badge-ready">✓ Ready</span>
+              <span class="conf" title="Confidence 97 percent"><span class="conf-bar" aria-hidden="true"><span style="width:97%"></span></span><span class="conf-val">97%</span></span>
+            </div>
+          </div>
+        </li>
+
+        <!-- 12 · Super Mario Bros. -->
+        <li class="tile" data-state="identified" data-cover="art" data-search="super mario bros nes world 1985"
+            aria-labelledby="t-smb" aria-describedby="d-smb">
+          <div class="cover" style="--c1:#b91c1c; --c2:#f59e0b;">
+            <svg class="cover-art" viewBox="0 0 320 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+              <g fill="rgba(255,255,255,0.12)">
+                <rect x="196" y="0" width="34" height="16"/><rect x="236" y="0" width="34" height="16"/><rect x="276" y="0" width="34" height="16"/>
+                <rect x="178" y="22" width="34" height="16"/><rect x="218" y="22" width="34" height="16"/><rect x="258" y="22" width="34" height="16"/>
+                <rect x="196" y="44" width="34" height="16"/><rect x="236" y="44" width="34" height="16"/><rect x="276" y="44" width="34" height="16"/>
+              </g>
+              <rect x="236" y="62" width="40" height="40" rx="5" fill="rgba(255,255,255,0.20)"/>
+              <rect x="226" y="98" width="60" height="52" rx="7" fill="rgba(255,255,255,0.15)"/>
+            </svg>
+            <div class="cover-bottom">
+              <div class="monogram-row"><span class="monogram">SM</span><span class="cover-year">1985</span></div>
+              <div class="cover-foot"><div class="cover-chips">
+                <span class="tag tag-platform">NES</span>
+                <span class="tag tag-region">World</span>
+              </div><span class="provider">ScreenScraper</span></div></div>
+          </div>
+          <label class="tile-check">
+            <input type="checkbox">
+            <span class="sr-only">Select Super Mario Bros., 98 percent confidence</span>
+          </label>
+          <div class="tile-body">
+            <h3 class="tile-title" id="t-smb">Super Mario Bros.</h3>
+            <p class="tile-meta mono" id="d-smb" title="Super Mario Bros. (World) (1985).nes">Super Mario Bros. (World) (1985).nes</p>
+            <div class="tile-foot">
+              <span class="badge badge-ready">✓ Ready</span>
+              <span class="conf" title="Confidence 98 percent"><span class="conf-bar" aria-hidden="true"><span style="width:98%"></span></span><span class="conf-val">98%</span></span>
+            </div>
+          </div>
+        </li>
+
+      </ul>
+    </div>
+  </main>
+
+  <aside class="bulkbar" aria-label="Bulk actions">
+    <p class="bulk-count"><strong id="sel-count">6</strong> selected</p>
+    <p class="bulk-note" id="sel-note">6 ready to rename · 1 conflict skipped · 1 locked file excluded</p>
+    <div class="bulk-actions">
+      <button class="btn btn-ghost" type="button" id="clear-sel">Clear selection</button>
+      <button class="btn btn-primary" type="button">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+        Rename selected <span class="btn-count" id="btn-count">6</span>
+      </button>
+    </div>
+  </aside>
+</div>
+
+<footer class="caption-band">
+  <p><strong>05 · Cover gallery</strong> — The most browsable and retro-flavoured direction, but many ROMs have no cover art and comparing names is slower than in a table.</p>
+  <p class="meta">Nexus ROMs · interface directions</p>
+</footer>
+
+<script>
+(function () {
+  "use strict";
+  var grid = document.getElementById("grid");
+  var tiles = Array.prototype.slice.call(grid.querySelectorAll(".tile"));
+  var countEl = document.getElementById("sel-count");
+  var noteEl = document.getElementById("sel-note");
+  var btnCount = document.getElementById("btn-count");
+  var clearBtn = document.getElementById("clear-sel");
+  var search = document.getElementById("search");
+  var chips = Array.prototype.slice.call(document.querySelectorAll(".chip[data-filter]"));
+
+  function boxOf(tile) { return tile.querySelector('input[type="checkbox"]'); }
+
+  function sync() {
+    var n = 0;
+    tiles.forEach(function (tile) {
+      var box = boxOf(tile);
+      var on = box.checked && !box.disabled;
+      if (on) { n += 1; }
+      tile.classList.toggle("is-selected", on);
+    });
+    countEl.textContent = String(n);
+    btnCount.textContent = String(n);
+    clearBtn.disabled = n === 0;
+    noteEl.textContent = n === 0
+      ? "Nothing selected · 10 ready to rename · 1 conflict skipped · 1 locked file excluded"
+      : n + " ready to rename · 1 conflict skipped · 1 locked file excluded";
+  }
+
+  tiles.forEach(function (tile) {
+    var box = boxOf(tile);
+    box.addEventListener("change", sync);
+    tile.addEventListener("click", function (event) {
+      if (event.target.closest("input, button, a, label, select")) { return; }
+      if (box.disabled) { return; }
+      box.checked = !box.checked;
+      sync();
+    });
+  });
+
+  clearBtn.addEventListener("click", function () {
+    tiles.forEach(function (tile) {
+      var box = boxOf(tile);
+      if (!box.disabled) { box.checked = false; }
+    });
+    sync();
+  });
+
+  function applyFilters() {
+    var active = document.querySelector('.chip[data-filter][aria-pressed="true"]');
+    var mode = active ? active.getAttribute("data-filter") : "all";
+    var query = (search.value || "").trim().toLowerCase();
+    tiles.forEach(function (tile) {
+      var state = tile.getAttribute("data-state");
+      var cover = tile.getAttribute("data-cover");
+      var show = true;
+      if (mode === "ready") { show = state === "identified"; }
+      else if (mode === "conflict") { show = state === "conflict"; }
+      else if (mode === "failed") { show = state === "error"; }
+      else if (mode === "nocover") { show = cover === "none"; }
+      if (show && query) {
+        show = (tile.getAttribute("data-search") || "").indexOf(query) !== -1;
+      }
+      tile.hidden = !show;
+    });
+  }
+
+  chips.forEach(function (chip) {
+    chip.addEventListener("click", function () {
+      chips.forEach(function (other) {
+        other.setAttribute("aria-pressed", String(other === chip));
+      });
+      applyFilters();
+    });
+  });
+
+  search.addEventListener("input", applyFilters);
+  sync();
+})();
+</script>
+</body>
+</html>

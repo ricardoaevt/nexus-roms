@@ -1,0 +1,737 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nexus ROMs — 09 Console first</title>
+<style>
+  /* ── Direction 09 · Console first ──────────────────────────────────────────
+     Deliberate palette change: the project tokens in design/system.md are
+     replaced by a phosphor-CRT palette (deep black, phosphor green, amber).
+     No rounded corners, 1px grid rules, monospace throughout.
+     ---------------------------------------------------------------------- */
+  :root {
+    --bg:            #02060a;
+    --panel:         #050d11;
+    --panel-2:       #061217;
+    --green:         #57ff8f;   /* phosphor green, 15.6:1 on --bg */
+    --green-bright:  #8cffb6;
+    --amber:         #ffb340;   /* 11.4:1 on --bg */
+    --red:           #ff6b6b;   /* 7.3:1 on --bg */
+    --paper:         #e9f7ee;
+    --soft:          #a8c0b8;
+    --muted:         #8aa39b;
+    --faint:         #6f8a82;
+    --line:          rgba(87, 255, 143, 0.22);
+    --line-soft:     rgba(87, 255, 143, 0.09);
+    --line-strong:   #1f7a45;   /* 3.8:1 on --bg — UI boundaries */
+    --focus:         #7fe3ff;   /* focus ring, deliberately not a state colour */
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; border-radius: 0; }
+  html { background: #02060a; }
+  body {
+    width: 1440px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    background: #02060a;
+    color: var(--paper);
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+  }
+  button, input, select { font-family: inherit; font-size: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+
+  /* ── Frame ──────────────────────────────────────────────────────────────── */
+  .app {
+    width: 1440px;
+    height: 856px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    background-color: #02060a;
+    background-image:
+      linear-gradient(rgba(87, 255, 143, 0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(87, 255, 143, 0.03) 1px, transparent 1px);
+    background-size: 28px 28px;
+  }
+
+  /* ── Header ─────────────────────────────────────────────────────────────── */
+  .topbar {
+    flex: none;
+    height: 46px;
+    display: flex;
+    align-items: center;
+    gap: 22px;
+    padding: 0 20px;
+    background: rgba(5, 13, 17, 0.94);
+    border-bottom: 1px solid var(--line);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand-mark {
+    width: 24px; height: 24px; flex: none;
+    display: grid; place-items: center;
+    border: 1px solid var(--line-strong);
+    color: var(--green);
+  }
+  .brand-text { display: flex; flex-direction: column; line-height: 1.15; }
+  .brand-name { font-size: 0.8rem; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: var(--paper); }
+  .brand-sub { font-size: 0.58rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--faint); }
+  .nav { display: flex; gap: 2px; margin-left: 10px; }
+  .nav-btn {
+    padding: 5px 13px;
+    background: transparent;
+    border: 1px solid transparent;
+    color: var(--muted);
+    font-size: 0.7rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    transition: color 0.15s linear, border-color 0.15s linear, background 0.15s linear;
+  }
+  .nav-btn:hover { color: var(--paper); border-color: var(--line); }
+  .nav-btn[aria-current="page"] {
+    color: var(--green);
+    border-color: var(--line-strong);
+    background: rgba(87, 255, 143, 0.08);
+  }
+  .hint { margin-left: auto; display: flex; align-items: center; gap: 6px; font-size: 0.64rem; color: var(--faint); }
+  kbd { padding: 1px 5px; border: 1px solid var(--line); color: var(--muted); }
+
+  /* ── Command strip ──────────────────────────────────────────────────────── */
+  .cmd {
+    flex: none;
+    height: 64px;
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 0 20px;
+    background: rgba(3, 10, 13, 0.92);
+    border-bottom: 1px solid var(--line);
+  }
+  .path-box {
+    display: flex; align-items: center; gap: 10px;
+    min-width: 0; max-width: 520px;
+    padding: 6px 8px 6px 10px;
+    border: 1px solid var(--line-strong);
+    background: rgba(2, 6, 10, 0.9);
+  }
+  .path-label { font-size: 0.58rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--faint); flex: none; }
+  .path-value { font-size: 0.74rem; color: var(--green); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 8px 14px;
+    background: transparent;
+    border: 1px solid var(--line-strong);
+    color: var(--paper);
+    font-size: 0.72rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    transition: background 0.15s linear, color 0.15s linear, border-color 0.15s linear, box-shadow 0.15s linear;
+  }
+  .btn:hover:not(:disabled) { background: rgba(87, 255, 143, 0.12); }
+  .btn:disabled { color: var(--faint); border-color: rgba(87, 255, 143, 0.18); cursor: not-allowed; }
+  .btn-primary {
+    background: var(--green);
+    border-color: var(--green);
+    color: #021008;
+    font-weight: 700;
+    box-shadow: 0 0 14px rgba(87, 255, 143, 0.35);
+  }
+  .btn-primary:hover:not(:disabled) { background: var(--green-bright); border-color: var(--green-bright); }
+  .btn-primary:disabled { background: rgba(87, 255, 143, 0.12); color: var(--faint); border-color: rgba(87, 255, 143, 0.2); box-shadow: none; }
+  .btn-amber { color: var(--amber); border-color: rgba(255, 179, 64, 0.55); }
+  .btn-amber:hover:not(:disabled) { background: rgba(255, 179, 64, 0.14); }
+  .btn-red { color: var(--red); border-color: rgba(255, 107, 107, 0.7); }
+  .btn-red:hover:not(:disabled) { background: rgba(255, 107, 107, 0.14); }
+  .btn-sm { padding: 5px 10px; font-size: 0.66rem; }
+
+  .engine {
+    margin-left: auto;
+    display: flex; align-items: center; gap: 14px;
+    padding: 7px 12px;
+    border: 1px solid var(--line);
+    background: rgba(2, 6, 10, 0.9);
+  }
+  .engine-label { font-size: 0.58rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--faint); }
+  .engine-value { display: inline-flex; align-items: center; gap: 8px; font-size: 0.78rem; color: var(--green); text-transform: uppercase; letter-spacing: 0.08em; }
+  .dot { width: 8px; height: 8px; background: var(--green); box-shadow: 0 0 8px rgba(87, 255, 143, 0.9); animation: pulse 1.8s ease-in-out infinite; }
+  .engine.is-paused .engine-value { color: var(--amber); }
+  .engine.is-paused .dot { background: var(--amber); box-shadow: 0 0 8px rgba(255, 179, 64, 0.9); animation: none; }
+  .engine.is-stopped .engine-value { color: var(--faint); }
+  .engine.is-stopped .dot { background: var(--faint); box-shadow: none; animation: none; }
+  .engine-stats { display: flex; align-items: center; gap: 12px; font-size: 0.66rem; color: var(--muted); }
+  .engine-stats b { color: var(--paper); font-weight: 700; }
+  .progress { width: 92px; height: 4px; background: rgba(87, 255, 143, 0.14); overflow: hidden; }
+  .progress > span { display: block; height: 100%; width: 67%; background: var(--green); box-shadow: 0 0 6px rgba(87, 255, 143, 0.7); }
+
+  /* ── Console (hero surface) ─────────────────────────────────────────────── */
+  main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .console { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }
+  .console-head {
+    flex: none;
+    display: flex; align-items: center; gap: 18px;
+    padding: 9px 20px;
+    background: rgba(4, 12, 16, 0.88);
+    border-bottom: 1px solid var(--line);
+  }
+  .console-title {
+    font-size: 0.7rem; font-weight: 700;
+    letter-spacing: 0.18em; text-transform: uppercase;
+    color: var(--paper);
+    display: flex; align-items: center; gap: 9px;
+  }
+  .console-title::before {
+    content: ""; width: 9px; height: 9px; background: var(--green);
+    box-shadow: 0 0 10px rgba(87, 255, 143, 0.9);
+  }
+  .console-count { font-size: 0.64rem; color: var(--faint); }
+  .legend { display: flex; align-items: center; gap: 13px; list-style: none; font-size: 0.62rem; letter-spacing: 0.12em; text-transform: uppercase; }
+  .legend li { display: flex; align-items: center; gap: 5px; color: var(--muted); }
+  .legend li::before { content: ""; width: 7px; height: 7px; }
+  .legend li[data-kind="match"]::before { background: var(--green); box-shadow: 0 0 6px rgba(87, 255, 143, 0.7); }
+  .legend li[data-kind="quota"]::before { background: var(--amber); box-shadow: 0 0 6px rgba(255, 179, 64, 0.7); }
+  .legend li[data-kind="error"]::before { background: var(--red); box-shadow: 0 0 6px rgba(255, 107, 107, 0.7); }
+  .legend li[data-kind="info"]::before { background: var(--faint); }
+  .quota { display: flex; align-items: center; gap: 18px; margin-left: auto; }
+  .quota-item { display: flex; align-items: center; gap: 8px; font-size: 0.66rem; color: var(--muted); }
+  .q-name { letter-spacing: 0.08em; text-transform: uppercase; color: var(--faint); }
+  .q-bar { width: 74px; height: 4px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+  .q-bar > span { display: block; height: 100%; background: var(--green); box-shadow: 0 0 6px rgba(87, 255, 143, 0.6); }
+  .quota-item.is-tight .q-bar > span { background: var(--amber); box-shadow: 0 0 6px rgba(255, 179, 64, 0.7); }
+  .quota-item.is-tight .q-val { color: var(--amber); }
+  .q-val { font-variant-numeric: tabular-nums; }
+
+  .console-body { flex: 1; min-height: 0; display: flex; position: relative; }
+  .log-viewport { flex: 1; min-width: 0; overflow-y: auto; padding: 12px 20px 14px; }
+  .log-lines { list-style: none; }
+  .log-line {
+    display: flex; align-items: baseline; gap: 10px;
+    padding: 1px 0;
+    font-size: 0.76rem;
+    line-height: 1.5;
+    border-bottom: 1px solid var(--line-soft);
+    animation: lineIn 0.18s ease-out;
+  }
+  .ts { flex: none; color: var(--faint); font-variant-numeric: tabular-nums; }
+  .kind {
+    flex: none; width: 5.6ch;
+    font-size: 0.64rem; letter-spacing: 0.12em; text-transform: uppercase;
+  }
+  .msg { color: var(--soft); overflow-wrap: anywhere; }
+  .log-line[data-kind="match"] .kind { color: var(--green); }
+  .log-line[data-kind="match"] .msg { color: var(--green); text-shadow: 0 0 6px rgba(87, 255, 143, 0.35); }
+  .log-line[data-kind="quota"] .kind { color: var(--amber); }
+  .log-line[data-kind="quota"] .msg { color: var(--amber); text-shadow: 0 0 6px rgba(255, 179, 64, 0.3); }
+  .log-line[data-kind="error"] .kind { color: var(--red); }
+  .log-line[data-kind="error"] .msg { color: var(--red); text-shadow: 0 0 6px rgba(255, 107, 107, 0.35); }
+  .log-line[data-kind="info"] .kind { color: var(--faint); }
+  .caret-row { margin: 5px 0 0; }
+  .caret {
+    display: inline-block;
+    color: var(--green);
+    font-size: 0.9rem;
+    text-shadow: 0 0 10px rgba(87, 255, 143, 0.85);
+    animation: blink 1.1s step-end infinite;
+  }
+  .caret-row.is-paused .caret { animation: none; opacity: 0.4; }
+  .sweep { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 2; }
+  .sweep::before {
+    content: ""; position: absolute; left: 0; right: 0; height: 130px;
+    background: linear-gradient(to bottom, rgba(87, 255, 143, 0), rgba(87, 255, 143, 0.05), rgba(87, 255, 143, 0));
+    animation: sweep 7s linear infinite;
+  }
+
+  /* ── Docked results ─────────────────────────────────────────────────────── */
+  .dock {
+    flex: none; height: 372px;
+    display: flex; flex-direction: column;
+    background: rgba(4, 11, 15, 0.95);
+    border-top: 1px solid var(--line);
+  }
+  .dock-head {
+    flex: none;
+    display: flex; align-items: center; gap: 14px;
+    padding: 8px 20px;
+    border-bottom: 1px solid var(--line);
+  }
+  .dock-title { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--paper); }
+  .dock-count { font-size: 0.66rem; color: var(--faint); }
+  .pending {
+    display: inline-flex; align-items: baseline; gap: 8px;
+    padding: 3px 10px;
+    border: 1px solid rgba(255, 179, 64, 0.55);
+    color: var(--amber);
+    font-size: 0.66rem; letter-spacing: 0.1em; text-transform: uppercase;
+  }
+  .pending b { font-size: 0.86rem; }
+  .dock-actions { margin-left: auto; display: flex; gap: 8px; }
+
+  .table-wrap { flex: 1; min-height: 0; overflow: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  thead th {
+    position: sticky; top: 0; z-index: 1;
+    text-align: left;
+    padding: 7px 10px;
+    background: #061217;
+    color: var(--faint);
+    font-size: 0.62rem; font-weight: 700;
+    letter-spacing: 0.14em; text-transform: uppercase;
+    border-bottom: 1px solid var(--line);
+    white-space: nowrap;
+  }
+  tbody td { padding: 3px 10px; border-bottom: 1px solid var(--line-soft); font-size: 0.75rem; vertical-align: top; }
+  tbody tr:hover { background: rgba(87, 255, 143, 0.04); }
+  tbody tr[data-state="conflict"] { background: rgba(255, 179, 64, 0.055); }
+  tbody tr[data-state="error"] { background: rgba(255, 107, 107, 0.07); }
+  tbody tr[data-state="conflict"] td:first-child { box-shadow: inset 2px 0 0 var(--amber); }
+  tbody tr[data-state="error"] td:first-child { box-shadow: inset 2px 0 0 var(--red); }
+  .cell-original { color: var(--muted); }
+  .cell-proposed { color: var(--green); text-shadow: 0 0 6px rgba(87, 255, 143, 0.22); }
+  .cell-meta { color: var(--muted); white-space: nowrap; }
+  .conf { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+  .conf-bar { width: 42px; height: 4px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+  .conf-bar > span { display: block; height: 100%; background: var(--green); }
+  .conf-val { color: var(--soft); font-variant-numeric: tabular-nums; }
+  .reason { display: block; margin-top: 2px; font-size: 0.66rem; color: var(--amber); }
+  .reason.is-error { color: var(--red); }
+  .tag {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 1px 8px;
+    border: 1px solid;
+    font-size: 0.64rem; letter-spacing: 0.1em; text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .tag-ok { color: var(--green); border-color: rgba(87, 255, 143, 0.5); background: rgba(87, 255, 143, 0.08); }
+  .tag-warn { color: var(--amber); border-color: rgba(255, 179, 64, 0.5); background: rgba(255, 179, 64, 0.08); }
+  .tag-err { color: var(--red); border-color: rgba(255, 107, 107, 0.7); background: rgba(255, 107, 107, 0.09); }
+  input[type="checkbox"] { width: 14px; height: 14px; accent-color: var(--green); }
+  .dock-foot {
+    flex: none;
+    display: flex; align-items: center; gap: 18px;
+    padding: 7px 20px;
+    border-top: 1px solid var(--line);
+    font-size: 0.64rem; color: var(--faint);
+  }
+  .dock-foot .sep { color: var(--line-strong); }
+
+  /* ── Caption band ───────────────────────────────────────────────────────── */
+  .caption-band {
+    display: flex; justify-content: space-between; align-items: center; gap: 16px;
+    padding: 11px 24px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(2, 6, 23, 0.92);
+    font-size: 0.74rem; color: #94a3b8;
+  }
+  .caption-band strong { color: #f8fafc; font-weight: 700; }
+  .caption-band .meta { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.66rem; color: #64748b; }
+  .caption-band > .meta { white-space: nowrap; }
+
+  /* ── Motion ─────────────────────────────────────────────────────────────── */
+  @keyframes blink { 0%, 49.9% { opacity: 1; } 50%, 100% { opacity: 0.15; } }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+  @keyframes sweep { 0% { transform: translateY(-140px); } 100% { transform: translateY(360px); } }
+  @keyframes lineIn { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+    .caret { animation: none !important; }
+    .sweep { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true">
+          <rect x="3" y="4" width="18" height="16"></rect>
+          <path d="M7 9h10M7 13h6M7 17h4"></path>
+        </svg>
+      </span>
+      <span class="brand-text">
+        <span class="brand-name">Nexus ROMs</span>
+        <span class="brand-sub">Identification engine</span>
+      </span>
+    </div>
+    <nav class="nav" aria-label="Primary">
+      <button class="nav-btn" type="button" aria-current="page">Scan</button>
+      <button class="nav-btn" type="button">Results</button>
+      <button class="nav-btn" type="button">Settings</button>
+    </nav>
+    <p class="hint"><kbd>ctrl</kbd> + <kbd>enter</kbd> start / pause the engine</p>
+  </header>
+
+  <div class="cmd" role="group" aria-label="Engine controls">
+    <div class="path-box">
+      <span class="path-label" id="path-label">Source</span>
+      <span class="path-value" id="path-value" aria-labelledby="path-label">/home/lenovomint/ROMs/Nintendo</span>
+      <button class="btn btn-sm" type="button">Choose folder</button>
+    </div>
+    <button class="btn btn-primary" id="btn-start" type="button" disabled>Start engine</button>
+    <button class="btn btn-amber" id="btn-pause" type="button">Pause</button>
+    <button class="btn btn-red" id="btn-stop" type="button">Stop</button>
+
+    <div class="engine" id="engine" role="status" aria-live="polite" aria-atomic="true" aria-label="Engine status">
+      <span class="engine-label">System status</span>
+      <span class="engine-value"><span class="dot" id="status-dot" aria-hidden="true"></span><span id="engine-status-text">Running</span></span>
+      <span class="engine-stats">
+        <span><b>8</b> / 2,048 processed</span>
+        <span class="progress" role="progressbar" aria-valuenow="67" aria-valuemin="0" aria-valuemax="100" aria-label="Session completion, 67 percent of the batch processed"><span></span></span>
+        <span><b>4.2</b> files/s</span>
+      </span>
+    </div>
+  </div>
+
+  <main>
+    <section class="console" aria-labelledby="console-title">
+      <div class="console-head">
+        <h2 class="console-title" id="console-title">Engine log</h2>
+        <p class="console-count" id="line-count">13 lines · live</p>
+        <ul class="legend" aria-label="Log line kinds">
+          <li data-kind="match">match</li>
+          <li data-kind="quota">quota</li>
+          <li data-kind="error">error</li>
+          <li data-kind="info">info</li>
+        </ul>
+        <div class="quota" role="group" aria-label="Provider quota this month">
+          <span class="quota-item is-tight">
+            <span class="q-name">ScreenScraper</span>
+            <span class="q-bar" aria-hidden="true"><span style="width:74%"></span></span>
+            <span class="q-val">148 / 200</span>
+          </span>
+          <span class="quota-item">
+            <span class="q-name">TheGamesDB</span>
+            <span class="q-bar" aria-hidden="true"><span style="width:6%"></span></span>
+            <span class="q-val">62 / 1,000</span>
+          </span>
+        </div>
+        <button class="btn btn-sm" id="btn-clear" type="button">Clear log</button>
+      </div>
+
+      <div class="console-body">
+        <div class="log-viewport" id="log-viewport">
+          <div class="log" role="log" aria-live="off" aria-label="Engine log stream">
+            <ol class="log-lines" id="log-lines">
+              <li class="log-line" data-kind="info"><span class="ts">[12:04:41]</span><span class="kind">info</span><span class="msg">scanning /home/lenovomint/ROMs/Nintendo</span></li>
+              <li class="log-line" data-kind="info"><span class="ts">[12:04:42]</span><span class="kind">info</span><span class="msg">2,048 files queued · 4 workers · 4 requests/s</span></li>
+              <li class="log-line" data-kind="match"><span class="ts">[12:04:43]</span><span class="kind">match</span><span class="msg">hash match · Super Mario Bros. (World) [!].nes</span></li>
+              <li class="log-line" data-kind="match"><span class="ts">[12:04:44]</span><span class="kind">match</span><span class="msg">name match · Sonic The Hedgehog 2 (USA, Europe).md</span></li>
+              <li class="log-line" data-kind="match"><span class="ts">[12:04:52]</span><span class="kind">match</span><span class="msg">hash match · Chrono Trigger (USA) (Rev A).sfc</span></li>
+              <li class="log-line" data-kind="match"><span class="ts">[12:04:58]</span><span class="kind">match</span><span class="msg">name match · Pokemon - Red Version (USA, Europe) (Rev 1).gb</span></li>
+              <li class="log-line" data-kind="match"><span class="ts">[12:05:00]</span><span class="kind">match</span><span class="msg">hash match · Castlevania - Symphony of the Night (USA) (v1.0).zip</span></li>
+              <li class="log-line" data-kind="match"><span class="ts">[12:05:01]</span><span class="kind">match</span><span class="msg">name match · Zelda II - The Adventure of Link (USA).nes</span></li>
+              <li class="log-line" data-kind="quota"><span class="ts">[12:05:02]</span><span class="kind">quota</span><span class="msg">quota check · ScreenScraper 148/200</span></li>
+              <li class="log-line" data-kind="quota"><span class="ts">[12:05:03]</span><span class="kind">quota</span><span class="msg">quota check · TheGamesDB 62/1000</span></li>
+              <li class="log-line" data-kind="error"><span class="ts">[12:05:07]</span><span class="kind">error</span><span class="msg">Metal Gear Solid (USA) (Disc 1).zip — file is locked by another process</span></li>
+              <li class="log-line" data-kind="error"><span class="ts">[12:05:11]</span><span class="kind">error</span><span class="msg">Final Fantasy VII (USA) (Disc 1).7z — target file already exists in the destination folder</span></li>
+              <li class="log-line" data-kind="info"><span class="ts">[12:05:24]</span><span class="kind">info</span><span class="msg">8 processed · 9 identified · 1 pending · 4.2 files/s</span></li>
+            </ol>
+          </div>
+          <p class="caret-row" id="caret-row" aria-hidden="true"><span class="caret">█</span></p>
+        </div>
+        <div class="sweep" aria-hidden="true"></div>
+      </div>
+    </section>
+
+    <section class="dock" aria-labelledby="dock-title">
+      <div class="dock-head">
+        <h2 class="dock-title" id="dock-title">Results</h2>
+        <p class="dock-count">9 of 2,048 files · 2,039 still queued</p>
+        <p class="pending"><b>1</b> pending rename</p>
+        <div class="dock-actions">
+          <button class="btn btn-sm" type="button">Clear selection</button>
+          <button class="btn btn-primary btn-sm" type="button">Rename 7 selected</button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <caption class="sr-only">Identified ROM files with the original filename, the proposed name, the platform, the provider, the confidence and the state of each entry.</caption>
+          <thead>
+            <tr>
+              <th scope="col" style="width:34px"><input type="checkbox" aria-label="Select every result"></th>
+              <th scope="col">Original file</th>
+              <th scope="col">Proposed name</th>
+              <th scope="col" style="width:96px">Platform</th>
+              <th scope="col" style="width:112px">Provider</th>
+              <th scope="col" style="width:96px">Conf</th>
+              <th scope="col" style="width:124px">State</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr data-state="identified">
+              <td><input type="checkbox" checked aria-label="Select Super Mario Bros. (World) [!].nes"></td>
+              <td class="cell-original">Super Mario Bros. (World) [!].nes</td>
+              <td class="cell-proposed">Super Mario Bros. (World) (1985).nes</td>
+              <td class="cell-meta">NES</td>
+              <td class="cell-meta">ScreenScraper</td>
+              <td><span class="conf"><span class="conf-bar" aria-hidden="true"><span style="width:98%"></span></span><span class="conf-val">98%</span></span></td>
+              <td><span class="tag tag-ok">✓ identified</span></td>
+            </tr>
+            <tr data-state="conflict">
+              <td><input type="checkbox" aria-label="Select Final Fantasy VII (USA) (Disc 1).7z, it conflicts with an existing file"></td>
+              <td class="cell-original">Final Fantasy VII (USA) (Disc 1).7z</td>
+              <td class="cell-proposed">Final Fantasy VII (USA) (1997).7z
+                <span class="reason">target file already exists in the destination folder</span>
+              </td>
+              <td class="cell-meta">PlayStation</td>
+              <td class="cell-meta">TheGamesDB</td>
+              <td><span class="conf"><span class="conf-bar" aria-hidden="true"><span style="width:91%"></span></span><span class="conf-val">91%</span></span></td>
+              <td><span class="tag tag-warn">⚠ conflict</span></td>
+            </tr>
+            <tr data-state="error">
+              <td><input type="checkbox" disabled aria-label="Metal Gear Solid (USA) (Disc 1).zip cannot be selected, the file is locked"></td>
+              <td class="cell-original">Metal Gear Solid (USA) (Disc 1).zip</td>
+              <td class="cell-proposed">Metal Gear Solid (USA) (1998).zip
+                <span class="reason is-error">file is locked by another process</span>
+              </td>
+              <td class="cell-meta">PlayStation</td>
+              <td class="cell-meta">TheGamesDB</td>
+              <td><span class="conf"><span class="conf-bar" aria-hidden="true"><span style="width:81%"></span></span><span class="conf-val">81%</span></span></td>
+              <td><span class="tag tag-err">✕ error</span></td>
+            </tr>
+            <tr data-state="identified">
+              <td><input type="checkbox" checked aria-label="Select Pokemon - Red Version (USA, Europe) (Rev 1).gb"></td>
+              <td class="cell-original">Pokemon - Red Version (USA, Europe) (Rev 1).gb</td>
+              <td class="cell-proposed">Pokémon - Red Version (USA, Europe) (1996).gb</td>
+              <td class="cell-meta">Game Boy</td>
+              <td class="cell-meta">ScreenScraper</td>
+              <td><span class="conf"><span class="conf-bar" aria-hidden="true"><span style="width:99%"></span></span><span class="conf-val">99%</span></span></td>
+              <td><span class="tag tag-ok">✓ identified</span></td>
+            </tr>
+            <tr data-state="identified">
+              <td><input type="checkbox" checked aria-label="Select Sonic The Hedgehog 2 (USA, Europe).md"></td>
+              <td class="cell-original">Sonic The Hedgehog 2 (USA, Europe).md</td>
+              <td class="cell-proposed">Sonic The Hedgehog 2 (USA, Europe) (1992).md</td>
+              <td class="cell-meta">Genesis</td>
+              <td class="cell-meta">ScreenScraper</td>
+              <td><span class="conf"><span class="conf-bar" aria-hidden="true"><span style="width:95%"></span></span><span class="conf-val">95%</span></span></td>
+              <td><span class="tag tag-ok">✓ identified</span></td>
+            </tr>
+            <tr data-state="identified">
+              <td><input type="checkbox" checked aria-label="Select Castlevania - Symphony of the Night (USA) (v1.0).zip"></td>
+              <td class="cell-original">Castlevania - Symphony of the Night (USA) (v1.0).zip</td>
+              <td class="cell-proposed">Castlevania - Symphony of the Night (USA) (1997).zip</td>
+              <td class="cell-meta">PlayStation</td>
+              <td class="cell-meta">TheGamesDB</td>
+              <td><span class="conf"><span class="conf-bar" aria-hidden="true"><span style="width:88%"></span></span><span class="conf-val">88%</span></span></td>
+              <td><span class="tag tag-ok">✓ identified</span></td>
+            </tr>
+            <tr data-state="identified">
+              <td><input type="checkbox" checked aria-label="Select Chrono Trigger (USA) (Rev A).sfc"></td>
+              <td class="cell-original">Chrono Trigger (USA) (Rev A).sfc</td>
+              <td class="cell-proposed">Chrono Trigger (USA) (1995).sfc</td>
+              <td class="cell-meta">SNES</td>
+              <td class="cell-meta">ScreenScraper</td>
+              <td><span class="conf"><span class="conf-bar" aria-hidden="true"><span style="width:96%"></span></span><span class="conf-val">96%</span></span></td>
+              <td><span class="tag tag-ok">✓ identified</span></td>
+            </tr>
+            <tr data-state="identified">
+              <td><input type="checkbox" checked aria-label="Select Street Fighter II Turbo (USA) (Rev B).sfc"></td>
+              <td class="cell-original">Street Fighter II Turbo (USA) (Rev B).sfc</td>
+              <td class="cell-proposed">Street Fighter II Turbo (USA) (1993).sfc</td>
+              <td class="cell-meta">SNES</td>
+              <td class="cell-meta">ScreenScraper</td>
+              <td><span class="conf"><span class="conf-bar" aria-hidden="true"><span style="width:92%"></span></span><span class="conf-val">92%</span></span></td>
+              <td><span class="tag tag-ok">✓ identified</span></td>
+            </tr>
+            <tr data-state="identified">
+              <td><input type="checkbox" checked aria-label="Select Donkey Kong Country 2 (USA) (Rev A).sfc"></td>
+              <td class="cell-original">Donkey Kong Country 2 (USA) (Rev A).sfc</td>
+              <td class="cell-proposed">Donkey Kong Country 2 (USA) (1995).sfc</td>
+              <td class="cell-meta">SNES</td>
+              <td class="cell-meta">ScreenScraper</td>
+              <td><span class="conf"><span class="conf-bar" aria-hidden="true"><span style="width:97%"></span></span><span class="conf-val">97%</span></span></td>
+              <td><span class="tag tag-ok">✓ identified</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="dock-foot">
+        <span>8 processed <span class="sep">│</span> 9 identified <span class="sep">│</span> 1 conflict <span class="sep">│</span> 1 error <span class="sep">│</span> 1 pending</span>
+        <span>template <span style="color:var(--green)">{Name} ({Region}) ({Year})</span> <span class="sep">│</span> workers 4 <span class="sep">│</span> 4 req/s <span class="sep">│</span> max attempts 3</span>
+      </div>
+    </section>
+  </main>
+</div>
+
+<footer class="caption-band">
+  <p><strong>09 · Console first</strong> — Strongest retro identity, best live feedback, but long filenames wrap badly and metadata is hard to scan. Phosphor CRT replaces the tokens.</p>
+  <p class="meta">Nexus ROMs · interface directions</p>
+</footer>
+
+<script>
+(function () {
+  "use strict";
+
+  var list = document.getElementById("log-lines");
+  var viewport = document.getElementById("log-viewport");
+  var caretRow = document.getElementById("caret-row");
+  var lineCount = document.getElementById("line-count");
+  var engineBox = document.getElementById("engine");
+  var statusText = document.getElementById("engine-status-text");
+  var btnStart = document.getElementById("btn-start");
+  var btnPause = document.getElementById("btn-pause");
+  var btnStop = document.getElementById("btn-stop");
+  var btnClear = document.getElementById("btn-clear");
+
+  var state = "running";
+  var timer = null;
+  var seconds = 12 * 3600 + 5 * 60 + 31;
+
+  var queue = [
+    ["match", "hash match · Tetris (World) [!].nes"],
+    ["match", "name match · Mega Man 2 (USA).nes"],
+    ["quota", "quota check · ScreenScraper 149/200"],
+    ["info", "retry 1/3 · Street Fighter II Turbo (USA) (Rev B).sfc"],
+    ["match", "hash match · Donkey Kong Country 2 (USA) (Rev A).sfc"],
+    ["info", "worker 3 idle · backoff 250ms"]
+  ];
+  var queueIndex = 0;
+
+  function pad(n) { return n < 10 ? "0" + n : "" + n; }
+
+  function stamp() {
+    var h = Math.floor(seconds / 3600) % 24;
+    var m = Math.floor(seconds / 60) % 60;
+    var s = seconds % 60;
+    seconds += 1;
+    return pad(h) + ":" + pad(m) + ":" + pad(s);
+  }
+
+  function appendLine(kind, message) {
+    var li = document.createElement("li");
+    li.className = "log-line";
+    li.setAttribute("data-kind", kind);
+
+    var ts = document.createElement("span");
+    ts.className = "ts";
+    ts.textContent = "[" + stamp() + "]";
+
+    var kindEl = document.createElement("span");
+    kindEl.className = "kind";
+    kindEl.textContent = kind;
+
+    var msg = document.createElement("span");
+    msg.className = "msg";
+    msg.textContent = message;
+
+    li.appendChild(ts);
+    li.appendChild(kindEl);
+    li.appendChild(msg);
+    list.appendChild(li);
+    viewport.scrollTop = viewport.scrollHeight;
+    updateCount();
+    return li;
+  }
+
+  function updateCount() {
+    var n = list.children.length;
+    lineCount.textContent = n + " lines · live";
+  }
+
+  function stopTimer() {
+    if (timer) { window.clearInterval(timer); timer = null; }
+  }
+
+  function startTimer() {
+    stopTimer();
+    timer = window.setInterval(function () {
+      var entry = queue[queueIndex % queue.length];
+      queueIndex += 1;
+      appendLine(entry[0], entry[1]);
+    }, 4500);
+  }
+
+  function render() {
+    engineBox.classList.toggle("is-paused", state === "paused");
+    engineBox.classList.toggle("is-stopped", state === "stopped");
+
+    if (state === "running") {
+      statusText.textContent = "Running";
+      btnStart.disabled = true;
+      btnStart.textContent = "Start engine";
+      btnPause.disabled = false;
+      btnStop.disabled = false;
+      caretRow.classList.remove("is-paused");
+      caretRow.hidden = false;
+    } else if (state === "paused") {
+      statusText.textContent = "Paused";
+      btnStart.disabled = false;
+      btnStart.textContent = "Resume";
+      btnPause.disabled = true;
+      btnStop.disabled = false;
+      caretRow.classList.add("is-paused");
+      caretRow.hidden = false;
+    } else {
+      statusText.textContent = "Stopped";
+      btnStart.disabled = false;
+      btnStart.textContent = "Start engine";
+      btnPause.disabled = true;
+      btnStop.disabled = true;
+      caretRow.classList.remove("is-paused");
+      caretRow.hidden = true;
+    }
+  }
+
+  function setState(next) {
+    state = next;
+    if (state === "running") {
+      appendLine("info", "engine started · 4 workers · 4 requests/s");
+      startTimer();
+    } else if (state === "paused") {
+      stopTimer();
+      appendLine("info", "engine paused · progress held at 8 processed");
+    } else {
+      stopTimer();
+      appendLine("info", "engine stopped · 8 processed · 1 pending");
+    }
+    render();
+  }
+
+  btnStart.addEventListener("click", function () {
+    setState(state === "paused" ? "running" : "running");
+  });
+
+  btnPause.addEventListener("click", function () {
+    if (state === "running") { setState("paused"); }
+  });
+
+  btnStop.addEventListener("click", function () {
+    if (state === "running" || state === "paused") { setState("stopped"); }
+  });
+
+  btnClear.addEventListener("click", function () {
+    while (list.firstChild) { list.removeChild(list.firstChild); }
+    appendLine("info", "log cleared · session continues");
+  });
+
+  document.addEventListener("keydown", function (event) {
+    if (event.ctrlKey && event.key === "Enter") {
+      event.preventDefault();
+      if (state === "running") { setState("paused"); } else { setState("running"); }
+    }
+  });
+
+  render();
+  updateCount();
+  startTimer();
+})();
+</script>
+</body>
+</html>
