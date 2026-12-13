@@ -7,7 +7,7 @@ sources:
   - app.go
   - internal/orchestrator/orchestrator.go
   - internal/renamer/renamer.go
-verified: 3d3136e
+verified: 1dbbfdf9ae26b4a8e705d3bea67bb6ada5e41f51
 status: current
 ---
 
@@ -80,11 +80,14 @@ sequenceDiagram
 Puntos clave:
 
 - El botón de carpeta está **deshabilitado mientras hay un escaneo en curso**
-  (`frontend/src/App.svelte:325`).
+  (`frontend/src/App.svelte:336`).
 - `CheckPreviousSession` solo encuentra sesión previa si la **última sesión de la base de
   datos** tiene la misma ruta que la elegida (`app.go:124-128`).
 - `launchScraping` limpia siempre la tabla de coincidencias antes de empezar
-  (`frontend/src/App.svelte:148`) y se niega a arrancar dos veces (`frontend/src/App.svelte:145`).
+  (`frontend/src/App.svelte:159`) y se niega a arrancar dos veces (`frontend/src/App.svelte:156`).
+- Los tres estados finales (`completed`, `stopped` y `error`) liberan la interfaz por el
+  mismo camino: `isScraping` vuelve a `false` y el botón `START ENGINE` aparece otra vez
+  (`frontend/src/App.svelte:84-86`, `:343`).
 - Con `forceRestart = true` el backend marca la sesión anterior como `completed`
   (`app.go:178-181`) y el orquestador crea una sesión nueva.
 - Si `StartScraping` falla, el backend devuelve el error (por ejemplo, "no hay ningun
@@ -147,7 +150,7 @@ Puntos clave:
   para que salgan (`internal/orchestrator/orchestrator.go:664-672`); por eso se ve un
   evento `running` antes del `stopped`.
 - El orquestador solo emite `paused` si estaba en ejecución, y solo `running` si estaba
-  pausado (`internal/orchestrator/orchestrator.go:641`, `:659`).
+  pausado (`internal/orchestrator/orchestrator.go:766`, `:778`).
 
 ## Flujo 3 — Revisar la tabla y renombrar lo seleccionado
 
@@ -225,6 +228,7 @@ sequenceDiagram
     A-->>W: db.APICredentials
     W-->>UI: db.APICredentials
     UI->>UI: Rellena los campos del proveedor
+    Note over UI: la URL base no tiene campo visible:<br/>se guarda en una variable aparte
     UI->>W: GetConfigValue "naming_template", "{Name} ({Region})"
     W->>A: GetConfigValue(key, defaultValue)
     A->>DB: GetConfigWithError(key, defaultValue)
@@ -233,10 +237,10 @@ sequenceDiagram
 
     U->>UI: Edita credenciales, plantilla, workers, tasa, intentos y cuotas
     U->>UI: Pulsa SYNC CHANGES
-    UI->>W: SaveAPICredentials "screenscraper", user, pass, "", "", hash, name, active
+    UI->>W: SaveAPICredentials "screenscraper", user, pass, "", baseURL, hash, name, active
     W->>A: SaveAPICredentials(...)
     A->>DB: SaveCredentials con la contraseña cifrada
-    UI->>W: SaveAPICredentials "thegamesdb", "", "", key, "", hash, name, active
+    UI->>W: SaveAPICredentials "thegamesdb", "", "", key, baseURL, hash, name, active
     W->>A: SaveAPICredentials(...)
     A->>DB: SaveCredentials con la clave de API cifrada
     UI->>W: SaveConfigValue "naming_template", valor
@@ -253,21 +257,22 @@ sequenceDiagram
 Puntos clave:
 
 - Al arrancar, la interfaz carga las credenciales de los dos proveedores y todas las
-  claves que usa (`frontend/src/App.svelte:80-105`). Si algo falla, el `catch` exterior
-  deja los valores por defecto (`frontend/src/App.svelte:110-112`).
+  claves que usa (`frontend/src/App.svelte:89-107`). Si algo falla, el `catch` exterior
+  deja los valores por defecto (`frontend/src/App.svelte:121-123`).
 - Las contraseñas y las claves de API se cifran **antes** de guardarse
   (`internal/db/credentials.go:25-41`); la clave de cifrado es la del
   [ADR 0001](../../adr/0001-clave-de-cifrado-en-el-codigo.md).
-- `SaveCredentials` conserva la contraseña o la clave anterior si llegan vacías, pero
-  **sobrescribe `base_url` siempre** (`internal/db/credentials.go:48-50`), y la interfaz la
-  envía siempre vacía (`frontend/src/App.svelte:192-193`).
+- `SaveCredentials` conserva la contraseña, la clave de API y la URL base si llegan vacías
+  (`internal/db/credentials.go:48-50`), y la interfaz envía la URL base que leyó con las
+  credenciales (`frontend/src/App.svelte:94`, `:103`, `:203-204`): guardar el resto de los
+  ajustes ya no borra la URL base configurada a mano.
 - Los parámetros numéricos siguen una regla propia: un campo vacío guarda el valor por
   defecto de la clave y lo avisa; un valor no entero o menor que el mínimo **no se
-  guarda** y se registra el error (`frontend/src/App.svelte:175-188`).
+  guarda** y se registra el error (`frontend/src/App.svelte:184-199`).
 - `GetConfigValue` no puede devolver un error: si la lectura falla devuelve el valor por
   defecto del llamador y escribe el fallo en el registro (`app.go:313-324`).
 - Tras guardar, la interfaz refresca los contadores de llamadas del mes
-  (`frontend/src/App.svelte:210`, `refreshAPICounts` en `frontend/src/App.svelte:216-228`).
+  (`frontend/src/App.svelte:221`, `refreshAPICounts` en `frontend/src/App.svelte:227-239`).
 
 ## Flujo 5 — Reporte de errores de renombrado
 

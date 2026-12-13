@@ -8,7 +8,7 @@ sources:
   - internal/db/db.go
   - internal/crypto/crypto.go
   - internal/scraper/scraper.go
-verified: 3d3136e
+verified: 1dbbfdf9ae26b4a8e705d3bea67bb6ada5e41f51
 status: current
 ---
 
@@ -64,7 +64,7 @@ Una fila por proveedor; la clave primaria es `provider`
 | `username` | `TEXT` | Identificador de desarrollador de ScreenScraper; viaja como `devid` en la petición. **En claro** | Texto libre. Si está vacío, el cliente devuelve el error `screenscraper: devid (Username) no configurado en Settings` y no llama a nadie (`internal/scraper/screenscraper.go:203-205`) | El usuario (`app.go:282-297`) |
 | `password` | `TEXT` | Contraseña del desarrollador de ScreenScraper; viaja como `devpassword`. **Cifrada** | Texto cifrado en base64: `base64(nonce || GCM(nonce, texto))` (`internal/crypto/crypto.go:13-32`). Una cadena vacía significa "no hay credencial almacenada" | La aplicación, que la cifra antes de insertar (`internal/db/credentials.go:25-32`) |
 | `api_key` | `TEXT` | Clave de API: `ssid` en ScreenScraper y `apikey` en TheGamesDB. **Cifrada** | Texto cifrado en base64, con el mismo formato que `password` (`internal/crypto/crypto.go:13-32`) | La aplicación, que la cifra antes de insertar (`internal/db/credentials.go:34-41`) |
-| `base_url` | `TEXT` | URL base que sustituye a la del proveedor cuando no está vacía | URL absoluta. Vacío significa que se usa la del código: `https://www.screenscraper.fr/api2/jeuInfos.php` (`internal/scraper/screenscraper.go:196`) o `https://api.thegamesdb.net/v1` (`internal/scraper/thegamesdb.go:44`) | El usuario (`app.go:282-297`). La interfaz siempre envía la cadena vacía (`frontend/src/App.svelte:192-193`) |
+| `base_url` | `TEXT` | URL base que sustituye a la del proveedor cuando no está vacía | URL absoluta. Vacío significa que se usa la del código: `https://www.screenscraper.fr/api2/jeuInfos.php` (`internal/scraper/screenscraper.go:196`) o `https://api.thegamesdb.net/v1` (`internal/scraper/thegamesdb.go:44`) | El usuario (`app.go:282-297`). La interfaz envía la URL que leyó con las credenciales (`frontend/src/App.svelte:94`, `:103`, `:203-204`) |
 | `is_active` | `INTEGER` | Si el proveedor entra en la ejecución | `0` (inactivo) o `1` (activo). El esquema declara `1` como valor por defecto (`internal/db/migrations/001_initial_schema.sql:44`) | El usuario (`app.go:282-297`) |
 | `search_by_hash` | `INTEGER` | Si el proveedor participa en la búsqueda por hash | `0` o `1`; valor por defecto `1` en el esquema (`internal/db/migrations/001_initial_schema.sql:45`) | El usuario (`app.go:282-297`) |
 | `search_by_name` | `INTEGER` | Si el proveedor participa en la búsqueda por nombre | `0` o `1`; valor por defecto `1` en el esquema (`internal/db/migrations/001_initial_schema.sql:46`) | El usuario (`app.go:282-297`) |
@@ -74,15 +74,16 @@ Una fila por proveedor; la clave primaria es `provider`
 `SaveCredentials` inserta la fila y, si el proveedor ya existe, la actualiza
 (`internal/db/credentials.go:43-54`):
 
-- `username`, `base_url`, `is_active`, `search_by_hash` y `search_by_name` se
-  sobrescriben siempre con el valor recibido.
-- `password` y `api_key` **se conservan** cuando el valor recibido es la cadena vacía
-  (`internal/db/credentials.go:47-49`): así la interfaz puede guardar el resto de los
-  ajustes sin volver a escribir el secreto (`frontend/src/App.svelte:192-193`).
+- `username`, `is_active`, `search_by_hash` y `search_by_name` se sobrescriben siempre con
+  el valor recibido.
+- `password`, `api_key` y `base_url` **se conservan** cuando el valor recibido es la
+  cadena vacía (`internal/db/credentials.go:48-50`): así la interfaz puede guardar el resto
+  de los ajustes sin volver a escribir el secreto ni borrar la URL base configurada a mano
+  (`frontend/src/App.svelte:203-204`).
 
 > Inferred: la interfaz carga la contraseña **descifrada** en el formulario
-> (`frontend/src/App.svelte:84`) y la vuelve a enviar al guardar
-> (`frontend/src/App.svelte:192`), de modo que el valor guardado se re-cifra en cada
+> (`frontend/src/App.svelte:93`) y la vuelve a enviar al guardar
+> (`frontend/src/App.svelte:203`), de modo que el valor guardado se re-cifra en cada
 > guardado. La rama que conserva el valor cifrado anterior (campo vacío) no la ejecuta
 > la interfaz actual: el caso de uso real es el de una API o un script que guarde solo
 > una parte de la credencial.

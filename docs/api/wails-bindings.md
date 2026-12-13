@@ -19,7 +19,7 @@ wails generate module   # regenera frontend/wailsjs/ a partir de app.go
 node scripts/gen-api-docs.mjs
 ```
 
-Verificado contra el commit `3d3136e`.
+Verificado contra el commit `74e7164`.
 
 ## Métodos vinculados
 

@@ -11,7 +11,7 @@ sources:
   - internal/db/config.go
   - internal/db/migrations/001_initial_schema.sql
   - app.go
-verified: 3d3136e
+verified: 1dbbfdf9ae26b4a8e705d3bea67bb6ada5e41f51
 status: current
 ---
 
@@ -28,17 +28,19 @@ Concretamente:
 
 1. **Guarda las credenciales cifradas en reposo.** La contraseña y la clave de API de
    cada proveedor se cifran con AES-256-GCM antes de escribirse en `api_credentials`
-   (`internal/crypto/crypto.go:13-32`, `internal/db/credentials.go:19-66`).
+   (`internal/crypto/crypto.go:13-32`, `internal/db/credentials.go:19-66`); una URL base
+   vacía conserva la que ya estaba guardada (`internal/db/credentials.go:50`).
 2. **Decide qué proveedores participan en una ejecución.** Al arrancar un escaneo se leen
    las credenciales de `screenscraper` y de `thegamesdb`, y solo se construye el cliente
    de los que tienen `is_active = 1` (`app.go:187-206`).
 3. **Consulta a los proveedores por hash y por nombre.** ScreenScraper acepta MD5 y
    nombre (`internal/scraper/screenscraper.go:263-311`); TheGamesDB acepta **SHA1** y
    nombre (`internal/scraper/thegamesdb.go:83-168`).
-4. **Clasifica el resultado de cada petición.** Un 404 no es un error (el juego no está
-   en el proveedor y se cae a la búsqueda por nombre); un 401, un 403 y un 429 son
-   errores permanentes; un 408 y un 5xx son transitorios
-   (`internal/scraper/scraper.go:37-104`, `internal/scraper/screenscraper.go:240-251`).
+4. **Clasifica el resultado de cada petición.** Un 404 no es un error en los dos
+   proveedores (el juego no está en el proveedor y se cae a la búsqueda por nombre); un
+   401, un 403 y un 429 son errores permanentes; un 408 y un 5xx son transitorios
+   (`internal/scraper/scraper.go:37-104`, `internal/scraper/screenscraper.go:240-251`,
+   `internal/scraper/thegamesdb.go:74-87`).
 5. **Reintenta solo lo transitorio.** El envoltorio `RetryScraper` repite la llamada con
    retardo exponencial y no reintenta un rechazo de autenticación, permiso o cuota
    (`internal/scraper/retry.go:112-159`).
@@ -53,7 +55,7 @@ Concretamente:
 
 | Interesado | Qué necesita de esta feature |
 |---|---|
-| El coleccionista (único usuario de la aplicación) | Guardar sus credenciales, activar o desactivar cada proveedor, elegir si busca por hash o por nombre y limitar el consumo mensual. Todo ello desde la pestaña **Ajustes** (`frontend/src/App.svelte:192-193`) |
+| El coleccionista (único usuario de la aplicación) | Guardar sus credenciales, activar o desactivar cada proveedor, elegir si busca por hash o por nombre y limitar el consumo mensual. Todo ello desde la pestaña **Ajustes** (`frontend/src/App.svelte:203-204`) |
 | El mantenedor del repositorio | Cambiar la política de cifrado, de reintentos, de clasificación de errores y de cuota sin tocar el resto de la aplicación |
 | El orquestador (`internal/orchestrator/orchestrator.go`) | Consumir la feature como un proveedor de metadatos con una interfaz estable (`Scraper`) |
 
@@ -62,7 +64,8 @@ Concretamente:
 | Caso | Qué ocurre | Código |
 |---|---|---|
 | Configurar ScreenScraper por primera vez | El usuario escribe su identificador de desarrollador y su contraseña en **Ajustes**; la contraseña se cifra y la fila se inserta en `api_credentials` | `frontend/src/App.svelte:192`, `app.go:282-297`, `internal/db/credentials.go:19-66` |
-| Editar solo el identificador sin volver a escribir la contraseña | Un campo vacío conserva el valor cifrado ya guardado | `internal/db/credentials.go:47-49` |
+| Editar solo el identificador sin volver a escribir la contraseña | Un campo vacío conserva el valor cifrado ya guardado | `internal/db/credentials.go:48-50` |
+| Guardar el resto de los ajustes sin tocar la URL base | Una URL base vacía conserva la almacenada, y la interfaz envía la que leyó con las credenciales | `internal/db/credentials.go:50`, `frontend/src/App.svelte:94`, `:103`, `:203-204` |
 | Identificar una ROM por su MD5 | Se consulta `jeuInfos.php` con el parámetro `md5` y se interpretan nombre, región, año, compañía, desarrollador, géneros, jugadores, nota y tipo de ROM | `internal/scraper/screenscraper.go:263-286`, `internal/scraper/screenscraper.go:87-193` |
 | Identificar una ROM por su SHA1 en TheGamesDB | Se consulta `Games/ByHash` con el parámetro `hash`; sin SHA1 no se envía ninguna petición | `internal/scraper/thegamesdb.go:83-126` |
 | Caer a la búsqueda por nombre cuando el hash no coincide | El orquestador recorre los proveedores por nombre después de la ronda por hash | `internal/orchestrator/orchestrator.go:507-538` |

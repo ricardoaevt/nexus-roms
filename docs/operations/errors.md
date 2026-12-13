@@ -8,7 +8,7 @@ sources:
   - internal/scraper/scraper.go
   - internal/scraper/retry.go
   - main.go
-verified: 3d3136e
+verified: 1dbbfdf9ae26b4a8e705d3bea67bb6ada5e41f51
 status: current
 ---
 
@@ -27,15 +27,17 @@ frontend se escribe en el registro (`log/slog`), nunca se descarta en silencio.
 | `read naming template: <causa>` | Fallo de la base de datos al leer `naming_template` | Error al iniciar el escaneo | No | `app.go:213` |
 | `read worker count: <causa>` | Fallo de la base de datos al leer `worker_count` | Error al iniciar el escaneo | No | `app.go:217` |
 | `invalid worker count` | `worker_count` no es un entero | Solo el registro; se usa 4 | No | `app.go:221` |
-| `scraper: unauthorized` | El proveedor rechazó las credenciales (401 o 403) | El fichero queda en `not_found` o en `error` según el caso | No, es permanente | `internal/scraper/scraper.go:23,60-70` |
-| `scraper: quota exceeded` | El proveedor rechazó la petición por cuota o límite de peticiones (429) | El fichero se reprocesará en otra ejecución | No, es permanente | `internal/scraper/scraper.go:26,60-70` |
-| `scraper: monthly quota limit reached` | Se alcanzó el límite mensual configurado para el proveedor | Los ficheros quedan pendientes y el proveedor se marca como saturado | No, hasta el mes siguiente | `internal/scraper/scraper.go:30,242` |
+| `scraper: unauthorized` | El proveedor rechazó las credenciales (401 o 403) | El fichero queda en `error` con el motivo en `error_message` | No, es permanente | `internal/scraper/scraper.go:23,60-70` |
+| `scraper: quota exceeded` | El proveedor rechazó la petición por cuota o límite de peticiones (429) | El fichero queda en `error` con el motivo en `error_message`; en la siguiente ejecución vuelve a la cola | No, es permanente | `internal/scraper/scraper.go:26,60-70` |
+| `scraper: monthly quota limit reached` | Se alcanzó el límite mensual configurado para el proveedor | Los ficheros quedan pendientes y el proveedor se marca como saturado; los que no se pudieron buscar quedan en `not_found` con el motivo en `error_message` | No, hasta el mes siguiente | `internal/scraper/scraper.go:30,242` |
 | `el archivo no está listo para renombrarse (estado: <estado>)` | La fila no está en `found` ni en `error` | Fila de error de la tabla de resultados | No | `app.go:376-380` |
-| `el archivo no tiene un nuevo nombre validado` | La fila no tiene `new_name` calculado | Fila de error de la tabla de resultados | No | `internal/renamer/renamer.go:180` |
-| `error al renombrar (posible bloqueo u origen faltante): <causa>` | El sistema operativo rechazó el cambio de nombre | Fila de error con la causa; el lote continúa | Depende de la causa | `internal/renamer/renamer.go:251` |
-| `error al crear directorio de duplicados: <causa>` | No se pudo crear `duplicados/` | Fila de error de la tabla de resultados | No | `internal/renamer/renamer.go:238` |
-| `error al calcular la ruta relativa del archivo renombrado: <causa>` | No se pudo resolver la ruta nueva | Fila de error de la tabla de resultados | No | `internal/renamer/renamer.go:256` |
-| `error al calcular la ruta relativa del contenedor renombrado: <causa>` | No se pudo resolver la ruta nueva del contenedor | Fila de error de la tabla de resultados | No | `internal/renamer/renamer.go:224` |
+| `el archivo no tiene un nuevo nombre validado` | La fila no tiene `new_name` calculado | Fila de error de la tabla de resultados | No | `internal/renamer/renamer.go:247` |
+| `error al renombrar (posible bloqueo u origen faltante): <causa>` | El sistema operativo rechazó el cambio de nombre | Fila de error con la causa; el lote continúa | Depende de la causa | `internal/renamer/renamer.go:335` |
+| `error al crear directorio de duplicados: <causa>` | No se pudo crear `duplicados/` | Fila de error de la tabla de resultados | No | `internal/renamer/renamer.go:313` |
+| `no se pudo comprobar el destino %q: %w` | `os.Stat` devolvió un error distinto de "no existe" al comprobar el destino (por ejemplo, un permiso denegado) | Fila de error de la tabla de resultados; el renombrado se aborta y el fichero conserva su nombre | No | `internal/renamer/renamer.go:210` (`destinoExiste`) |
+| `no se pudo encontrar un nombre libre para el duplicado %q tras %d intentos` | En los 100 intentos no se encontró ningún nombre libre dentro de `duplicados/` | Fila de error de la tabla de resultados; el fichero conserva su nombre original | No | `internal/renamer/renamer.go:233-234` (`rutaDuplicadaLibre`) |
+| `error al calcular la ruta relativa del archivo renombrado: <causa>` | No se pudo resolver la ruta nueva | Fila de error de la tabla de resultados | No | `internal/renamer/renamer.go:340` |
+| `error al calcular la ruta relativa del contenedor renombrado: <causa>` | No se pudo resolver la ruta nueva del contenedor | Fila de error de la tabla de resultados | No | `internal/renamer/renamer.go:291` |
 | `no se encontró la sesión de la fila: <causa>` | La sesión propietaria de la fila no existe | Fila de error de la tabla de resultados | No | `app.go:396` |
 | `could not persist the new paths: <causa>` | No se pudieron guardar las rutas nuevas | Fila de error; el fichero sí quedó renombrado en disco | No | `app.go:465` |
 | `could not persist the rename result: <causa>` | No se pudo guardar el estado `renamed` | Fila de error | No | `app.go:468` |
@@ -47,9 +49,20 @@ frontend se escribe en el registro (`log/slog`), nunca se descarta en silencio.
 
 ## Notas
 
-- Un **404 del proveedor no es un error**: la búsqueda por hash o por nombre devuelve
-  `(nil, nil)` y el fichero pasa a `not_found`
-  (`internal/scraper/screenscraper.go:243-246`).
+- Un **404 del proveedor no es un error** en los dos proveedores: la búsqueda por hash o por
+  nombre devuelve `(nil, nil)` y el fichero pasa a `not_found`
+  (`internal/scraper/screenscraper.go:243-246`, `internal/scraper/thegamesdb.go:77-82`).
+- **Un fallo del proveedor y un juego desconocido son cosas distintas.** Si ningún
+  proveedor identifica el fichero y alguno falló, el fichero queda en `error` con el
+  motivo en `error_message` (`no se pudo buscar en <proveedor>: <motivo>`); `not_found`
+  queda para el juego que ningún proveedor conoce y para el límite mensual local
+  (`internal/orchestrator/orchestrator.go:655-676`).
+- **El destino del renombrado se comprueba antes de renombrar.** Solo "no existe" significa
+  destino libre: cualquier otro error aborta el renombrado en vez de sobrescribir el
+  fichero que ya está ahí (`internal/renamer/renamer.go:201-213`).
+- **El sufijo `_sep_<hex>` de los duplicados es único**: usa los nanosecondos completos y
+  nunca se repite, y el destino se vuelve a comprobar antes de cada intento
+  (`internal/renamer/renamer.go:182-235`).
 - Los errores transitorios (red caída, tiempo de espera agotado) sí se reintentan: hasta 3
   veces con retardo exponencial desde 2 s (`internal/scraper/retry.go:112-159`).
 - Los errores permanentes (401, 403, 429) no se reintentan

@@ -7,7 +7,7 @@ sources:
   - internal/crypto/crypto.go
   - internal/scraper/screenscraper.go
   - internal/scraper/thegamesdb.go
-verified: 3d3136e
+verified: 1dbbfdf9ae26b4a8e705d3bea67bb6ada5e41f51
 status: current
 ---
 
@@ -62,7 +62,8 @@ de construir la petición.
 
 - La escritura cifra la contraseña y la clave con AES-256-GCM
   (`internal/crypto/crypto.go:13-32`); un valor vacío conserva el almacenado
-  (`internal/db/credentials.go:48-49`).
+  (`internal/db/credentials.go:48-49`), y la URL base también se conserva cuando llega
+  vacía (`internal/db/credentials.go:50`).
 - La lectura descifra ambos campos (`internal/db/credentials.go:79-95`) y el enlace
   `GetAPICredentials` los entrega al frontend, que los muestra en el formulario de
   Ajustes (`app.go:299`, `frontend/src/App.svelte:81-92`): el secreto en claro llega a la
@@ -77,8 +78,7 @@ de construir la petición.
   descifrar la base de datos local. La decisión y su consecuencia están en
   [ADR 0001](../adr/0001-clave-de-cifrado-en-el-codigo.md).
 - La URL base de cada proveedor es configurable (`internal/scraper/screenscraper.go:197-199`,
-  `internal/scraper/thegamesdb.go:45-47`), de modo que la configuración decide a qué host
-  se envían las credenciales. Ver [Modelo de amenazas](../security/threat-model.md).
+  `internal/scraper/thegamesdb.go:45-47`) y decide a qué host se envían las credenciales. Ver [Modelo de amenazas](../security/threat-model.md).
 
 ## Open questions
 

@@ -7,7 +7,7 @@ sources:
   - internal/renamer/renamer.go
   - internal/orchestrator/orchestrator.go
   - app.go
-verified: 3d3136e
+verified: 1dbbfdf9ae26b4a8e705d3bea67bb6ada5e41f51
 status: current
 ---
 
@@ -63,7 +63,7 @@ sequenceDiagram
 ## 2. Descarte de un romset
 
 El filtro decide si los miembros de un contenedor forman un juego o una recopilación
-(`internal/files/scanner.go:92`). Solo se aplica a los contenedores: un ROM suelto nunca
+(`internal/files/scanner.go:98`). Solo se aplica a los contenedores: un ROM suelto nunca
 se descarta.
 
 ```mermaid
@@ -79,7 +79,12 @@ sequenceDiagram
     else n es 1
         Esc-->>Esc: se conserva el contenedor
     else n es mayor que 10
-        Esc-->>Esc: se descarta el contenedor
+        Esc->>Esc: shareSingleBaseName(miembros)
+        alt todos los miembros comparten el nombre base normalizado
+            Esc-->>Esc: se conserva el contenedor
+        else hay nombres base distintos
+            Esc-->>Esc: se descarta el contenedor
+        end
     else entre 2 y 10
         Esc->>Esc: prefijo común y nombre más corto
         alt el prefijo tiene menos de 4 caracteres
@@ -97,6 +102,14 @@ error. El motivo del descarte no llega a ninguna parte
 (`internal/files/scanner.go:75`); el usuario no ve en la interfaz que un contenedor se
 descartó.
 
+> Corregido en `3f34248`: antes, un contenedor con más de diez miembros se descartaba sin
+> mirar los nombres, así que un juego legítimo de once o más discos, DLCs o parches se
+> perdía. Ahora, por encima de diez miembros el contenedor se conserva cuando todos sus
+> miembros comparten el nombre base normalizado: el nombre sin extensión y sin el
+> marcador final de disco, revisión o parte (`(Disco N)`, `(Disc N)`, `(CD N)`,
+> `(Rev N)`, `(Part N)`, `(Parte N)`). Con diez miembros o menos sigue mandando la regla
+> del prefijo común (`internal/files/scanner.go:90-93`, `:105-109`, `:136-155`).
+
 ## 3. Detección de colisión y renombrado a `duplicados/`
 
 La interfaz llama a `ApplyRenaming` con los identificadores de las filas seleccionadas
@@ -112,7 +125,9 @@ sequenceDiagram
     UI->>App: ApplyRenaming(ids)
     App->>Ren: RenameFileWithResult(rootPath, fila)
     Ren->>Dis: os.Stat(destino)
-    alt el destino ya existe
+    alt el destino no existe
+        Ren->>Dis: os.Rename(origen, destino)
+    else el destino ya existe
         Ren->>Dis: os.MkdirAll(root/duplicados/jerarquía relativa)
         alt la carpeta no se puede crear
             Dis-->>Ren: error
@@ -120,12 +135,21 @@ sequenceDiagram
         else la carpeta se crea
             Ren->>Dis: os.Stat(destino dentro de duplicados)
             alt el nombre ya existe en duplicados
-                Ren->>Ren: añade el sufijo _sep_<hex>
+                loop hasta 100 intentos
+                    Ren->>Ren: sufijo _sep_<hex> nuevo
+                    Ren->>Dis: os.Stat(candidato)
+                end
+                alt hay un nombre libre
+                    Ren->>Dis: os.Rename(origen, destino en duplicados)
+                else no hay ningún nombre libre
+                    Ren-->>App: no se pudo encontrar un nombre libre para el duplicado
+                end
+            else el nombre está libre en duplicados
+                Ren->>Dis: os.Rename(origen, destino en duplicados)
             end
-            Ren->>Dis: os.Rename(origen, destino en duplicados)
         end
-    else el destino está libre
-        Ren->>Dis: os.Rename(origen, destino)
+    else la comprobación del destino falló
+        Ren-->>App: no se pudo comprobar el destino
     end
     alt el renombrado falló
         Ren-->>App: error
@@ -140,14 +164,22 @@ sequenceDiagram
 
 | Fallo | Mensaje | Dónde |
 |---|---|---|
-| No se pudo crear `duplicados/` | `error al crear directorio de duplicados: <causa>` | `internal/renamer/renamer.go:238` |
-| El sistema operativo rechazó el cambio | `error al renombrar (posible bloqueo u origen faltante): <causa>` | `internal/renamer/renamer.go:251` |
-| No se pudo calcular la ruta relativa | `error al calcular la ruta relativa del archivo renombrado: <causa>` | `internal/renamer/renamer.go:256` |
-| La fila no tenía nombre nuevo | `el archivo no tiene un nuevo nombre validado` | `internal/renamer/renamer.go:180` |
+| No se pudo crear `duplicados/` | `error al crear directorio de duplicados: <causa>` | `internal/renamer/renamer.go:313` |
+| La comprobación del destino falló | `no se pudo comprobar el destino %q: %w` | `internal/renamer/renamer.go:210` |
+| No quedó ningún nombre libre en `duplicados/` | `no se pudo encontrar un nombre libre para el duplicado %q tras %d intentos` | `internal/renamer/renamer.go:233-234` |
+| El sistema operativo rechazó el cambio | `error al renombrar (posible bloqueo u origen faltante): <causa>` | `internal/renamer/renamer.go:335` |
+| No se pudo calcular la ruta relativa | `error al calcular la ruta relativa del archivo renombrado: <causa>` | `internal/renamer/renamer.go:340` |
+| La fila no tenía nombre nuevo | `el archivo no tiene un nuevo nombre validado` | `internal/renamer/renamer.go:247` |
 
 Ninguno de estos fallos detiene el lote: cada uno se anota en el `ErrorResult` devuelto y
 el siguiente fichero se sigue procesando (`app.go:415-425`). El catálogo completo está en
 [Catálogo de errores](../../operations/errors.md).
+
+> Corregido en `64cfb99`: antes, cualquier error de `os.Stat` se tomaba como "destino
+> libre" (un `EACCES` hacía continuar el renombrado y sobrescribir el fichero existente),
+> el sufijo `_sep_<hex>` era el nanosecondo módulo 4096 y el destino final no se volvía a
+> comprobar. Ahora solo "no existe" significa libre, el sufijo no se repite y el destino
+> se comprueba antes de cada intento (`internal/renamer/renamer.go:182-235`).
 
 ## 4. Renombrado de un contenedor con sus miembros
 
@@ -183,10 +215,10 @@ sequenceDiagram
 
 - Si el contenedor no existe ni con su nombre viejo ni con el nuevo, el `os.Rename`
   falla y el error es `error al renombrar (posible bloqueo u origen faltante)`
-  (`internal/renamer/renamer.go:250-252`).
+  (`internal/renamer/renamer.go:334-336`).
 - La ruta relativa del contenedor nuevo puede fallar al calcularse:
   `error al calcular la ruta relativa del contenedor renombrado`
-  (`internal/renamer/renamer.go:224`).
+  (`internal/renamer/renamer.go:291`).
 - Si la base de datos no se puede actualizar después del renombrado, el fichero **sí**
   queda renombrado en disco y el error se reporta aparte:
   `could not persist the new paths` (`app.go:464-465`).
@@ -220,7 +252,7 @@ sequenceDiagram
 - Si no hay ningún token con valor, el resultado es el nombre original del fichero; si
   tampoco lo hay, el resultado es una cadena vacía y el renombrado se rechaza con
   `el archivo no tiene un nuevo nombre validado`
-  (`internal/renamer/renamer.go:125-128`, `:180`).
+  (`internal/renamer/renamer.go:125-128`, `:247`).
 - La plantilla configurada se lee de la clave `naming_template` de la tabla `config`
   (`app.go:211`); si su lectura falla, el escaneo no arranca
   (ver [Configuración](../../operations/config.md)).
@@ -263,10 +295,6 @@ sequenceDiagram
 - ¿Debe el escaneo registrar en algún sitio los contenedores descartados como romsets y
   los errores de los contenedores ilegibles? Hoy solo van al registro de la aplicación
   (`internal/orchestrator/orchestrator.go:284`).
-  `TBD (owner: mantenedor del repositorio)`.
-- ¿Debe el renombrado verificar que el destino no existe justo antes de `os.Rename`? Hoy
-  la comprobación es anterior y `os.Rename` sobrescribe en Unix
-  (`internal/renamer/renamer.go:235`, `:250`).
   `TBD (owner: mantenedor del repositorio)`.
 
 ## Ver también

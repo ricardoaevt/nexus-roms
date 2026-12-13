@@ -8,7 +8,7 @@ sources:
   - internal/orchestrator/orchestrator.go
   - internal/db/credentials.go
   - frontend/src/App.svelte
-verified: 3d3136e
+verified: 1dbbfdf9ae26b4a8e705d3bea67bb6ada5e41f51
 status: current
 ---
 
@@ -87,7 +87,7 @@ Respuesta de `CheckPreviousSession(rootPath)`. Modelo Go: `app.go:92-104`. Model
 | Campo | Tipo | Significado | Valores válidos | Quién lo escribe |
 |---|---|---|---|---|
 | `found` | `boolean` | Si existe una sesión anterior **para la ruta indicada** | `true`, `false` | El backend, en `CheckPreviousSession` (`app.go:108-141`); `false` si la base de datos no está inicializada (`app.go:109-111`) |
-| `status` | `string` | Estado de esa sesión anterior | `running`, `paused`, `completed`, `stopped` (`internal/db/migrations/001_initial_schema.sql:12`), `error` (`internal/orchestrator/orchestrator.go:321`) | El backend, al cerrar la ejecución |
+| `status` | `string` | Estado de esa sesión anterior | `running`, `paused`, `completed`, `stopped` (`internal/db/migrations/001_initial_schema.sql:12`), `error` (`internal/orchestrator/orchestrator.go:427`) | El backend, al cerrar la ejecución |
 | `root_path` | `string` | Ruta raíz de la sesión | Ruta absoluta del directorio escaneado | El backend |
 | `total_files` | `int` | Ficheros de la sesión | ≥ 0 | El backend, con `GetSessionProgress` (`app.go:127`) |
 | `done_files` | `int` | Ficheros con resultado correcto (`found` o `renamed`) | 0 ≤ valor ≤ `total_files` | El backend (`app.go:98-100`) |
@@ -121,7 +121,7 @@ tiene etiquetas `json`, así que viajan los nombres de los campos de Go.
 | `Username` | `string` | Id de desarrollador de ScreenScraper | Texto libre | La interfaz |
 | `Password` | `string` | Token de ScreenScraper, **en claro**: el backend lo descifra antes de devolverlo | Texto libre | La interfaz; se cifra al guardar (`internal/db/credentials.go:25-32`) |
 | `APIKey` | `string` | Clave de TheGamesDB, en claro por el mismo motivo | Texto libre | La interfaz; se cifra al guardar (`internal/db/credentials.go:34-41`) |
-| `BaseURL` | `string` | URL base del proveedor | La interfaz la envía **siempre vacía** (`frontend/src/App.svelte:192-193`) | La interfaz |
+| `BaseURL` | `string` | URL base del proveedor | La interfaz la envía tal y como la leyó con las credenciales (`frontend/src/App.svelte:94`, `:103`, `:203-204`) | La interfaz |
 | `IsActive` | `boolean` | Si el proveedor participa en el escaneo | `true`, `false` | La interfaz |
 | `SearchByHash` | `boolean` | Si ese proveedor se consulta por hash | `true`, `false` | La interfaz |
 | `SearchByName` | `boolean` | Si ese proveedor se consulta por nombre | `true`, `false` | La interfaz |
@@ -137,14 +137,14 @@ Carga útil del evento `progress`, el único que el backend emite hacia la inter
 
 | Campo | Tipo | Significado | Valores válidos | Quién lo escribe |
 |---|---|---|---|---|
-| `id` | `number` (`int64`, `json:"id,omitempty"`) | Id del fichero de sesión al que corresponde el evento | Se omite del JSON cuando es 0 | El orquestador (`internal/orchestrator/orchestrator.go:556`, `:575`, `:627`) |
+| `id` | `number` (`int64`, `json:"id,omitempty"`) | Id del fichero de sesión al que corresponde el evento | Se omite del JSON cuando es 0 | El orquestador (`internal/orchestrator/orchestrator.go:681-688`, `:751-762`) |
 | `total` | `number` (`int32`) | Ficheros que forman la cola de la ejecución | ≥ 0 | El orquestador |
 | `processed` | `number` (`int32`) | Ficheros ya procesados | ≥ 0 | El orquestador |
-| `current_file` | `string` | Nombre del fichero en curso | Nombre del contenedor si el ROM está dentro de un contenedor (`internal/renamer/renamer.go:140-145`) | El orquestador |
-| `proposed_name` | `string` | Nombre nuevo propuesto para el fichero | Vacío mientras no hay propuesta; es lo que dispara la creación de una fila en la tabla | El orquestador (`internal/orchestrator/orchestrator.go:627`) |
-| `status` | `string` | Estado de la ejecución | `running`, `paused`, `completed`, `stopped`, `error` | El orquestador (`internal/orchestrator/orchestrator.go:325`, `:368`, `:437`, `:643`, `:659`) |
+| `current_file` | `string` | Nombre del fichero en curso | Nombre del contenedor si el ROM está dentro de un contenedor (`internal/renamer/renamer.go:141-146`) | El orquestador |
+| `proposed_name` | `string` | Nombre nuevo propuesto para el fichero | Vacío mientras no hay propuesta; es lo que dispara la creación de una fila en la tabla | El orquestador (`internal/orchestrator/orchestrator.go:757`) |
+| `status` | `string` | Estado de la ejecución | `running`, `paused`, `completed`, `stopped`, `error` | El orquestador (`internal/orchestrator/orchestrator.go:429`, `:472`, `:566`, `:772`, `:791`) |
 | `message` | `string` | Mensaje legible para el usuario | Se omite del JSON cuando está vacío | El orquestador |
-| `api_counts` | `map` (`map[string]int`, `json:"api_counts,omitempty"`) | Peticiones del mes en curso por proveedor | `{"screenscraper": <n>, "thegamesdb": <n>}`; se omite cuando está vacío | El orquestador (`internal/orchestrator/orchestrator.go:225-241`) |
+| `api_counts` | `map` (`map[string]int`, `json:"api_counts,omitempty"`) | Peticiones del mes en curso por proveedor | `{"screenscraper": <n>, "thegamesdb": <n>}`; se omite cuando está vacío | El orquestador (`internal/orchestrator/orchestrator.go:269-284`) |
 
 Los valores de `status` **son** los estados que la interfaz usa; su ciclo de vida está en
 [states.md](states.md).
@@ -187,7 +187,7 @@ classDiagram
 ### `progress` (espejo de `Progress`)
 
 Variable `progress` (`frontend/src/App.svelte:19`). Es **el mismo objeto** que el backend
-envía: el manejador del evento hace `progress = data` (`frontend/src/App.svelte:54`), sin
+envía: el manejador del evento hace `progress = data` (`frontend/src/App.svelte:58`), sin
 fusionar con el valor anterior.
 
 | Campo | Tipo | Significado | Valores válidos | Quién lo escribe |
@@ -205,15 +205,15 @@ tabla de coincidencias.
 
 | Campo | Tipo | Significado | Valores válidos | Quién lo escribe |
 |---|---|---|---|---|
-| `id` | `number` | Id del fichero de sesión, copiado de `data.id`; es la clave con la que el backend devuelve los fallos | Id de fichero | La interfaz, al crear la fila (`frontend/src/App.svelte:65`) |
-| `original` | `string` | Nombre original, copiado de `data.current_file` | Texto | La interfaz (`frontend/src/App.svelte:65`) |
-| `proposed` | `string` | Nombre propuesto, copiado de `data.proposed_name` | Texto | La interfaz (`frontend/src/App.svelte:65`) |
-| `selected` | `boolean` | Si la fila está marcada para renombrar | `true`, `false` | El usuario (casilla de la fila, `frontend/src/App.svelte:419`; casilla de cabecera, `frontend/src/App.svelte:409` → `toggleAll`, `frontend/src/App.svelte:234-236`) |
-| `status` | `string` | Estado visual de la fila | Sin valor (pendiente), `renamed`, `error` | La interfaz, al resolver `ApplyRenaming` (`frontend/src/App.svelte:271`, `:276`, `:278`) |
-| `error` | `string` | Motivo del fallo, pintado bajo el nombre propuesto | Texto | La interfaz (`frontend/src/App.svelte:271`, `:276`) |
+| `id` | `number` | Id del fichero de sesión, copiado de `data.id`; es la clave con la que el backend devuelve los fallos | Id de fichero | La interfaz, al crear la fila (`frontend/src/App.svelte:68`) |
+| `original` | `string` | Nombre original, copiado de `data.current_file` | Texto | La interfaz (`frontend/src/App.svelte:68`) |
+| `proposed` | `string` | Nombre propuesto, copiado de `data.proposed_name` | Texto | La interfaz (`frontend/src/App.svelte:68`) |
+| `selected` | `boolean` | Si la fila está marcada para renombrar | `true`, `false` | El usuario (casilla de la fila, `frontend/src/App.svelte:430`; casilla de cabecera, `frontend/src/App.svelte:420` → `toggleAll`, `frontend/src/App.svelte:245-247`) |
+| `status` | `string` | Estado visual de la fila | Sin valor (pendiente), `renamed`, `error` | La interfaz, al resolver `ApplyRenaming` (`frontend/src/App.svelte:282`, `:287`, `:289`) |
+| `error` | `string` | Motivo del fallo, pintado bajo el nombre propuesto | Texto | La interfaz (`frontend/src/App.svelte:282`, `:287`) |
 
 La lista está **acotada a 50 filas**: cada evento con `proposed_name` antepone una fila y
-recorta el resto (`frontend/src/App.svelte:65`, `matchedFiles.slice(0, 49)`).
+recorta el resto (`frontend/src/App.svelte:68-69`, `matchedFiles.slice(0, 49)`).
 
 ### `logs` (consola de salida)
 
@@ -221,11 +221,11 @@ Variable `logs` (`frontend/src/App.svelte:20`).
 
 | Campo | Tipo | Significado | Valores válidos | Quién lo escribe |
 |---|---|---|---|---|
-| `msg` | `string` | Texto del mensaje | Texto | La interfaz, con `addLog` (`frontend/src/App.svelte:115-117`) |
+| `msg` | `string` | Texto del mensaje | Texto | La interfaz, con `addLog` (`frontend/src/App.svelte:126-128`) |
 | `type` | `string` | Clase visual del mensaje | `info`, `success`, `error`, `warning` | Quien llama a `addLog` |
-| `time` | `string` | Hora local de la anotación | `new Date().toLocaleTimeString()` (`frontend/src/App.svelte:116`) | La interfaz |
+| `time` | `string` | Hora local de la anotación | `new Date().toLocaleTimeString()` (`frontend/src/App.svelte:127`) | La interfaz |
 
-La lista conserva los **100 últimos** mensajes (`frontend/src/App.svelte:116`,
+La lista conserva los **100 últimos** mensajes (`frontend/src/App.svelte:127`,
 `logs.slice(0, 99)`).
 
 ### `apiCounts`
@@ -234,7 +234,7 @@ Variable `apiCounts` (`frontend/src/App.svelte:50`), un objeto indexado por prov
 
 | Campo | Tipo | Significado | Valores válidos | Quién lo escribe |
 |---|---|---|---|---|
-| `apiCounts[proveedor].Count` | `number` | Peticiones del mes en curso a ese proveedor | ≥ 0 | El evento `progress` (`frontend/src/App.svelte:56-59`) y `refreshAPICounts` (`frontend/src/App.svelte:216-228`), que lee las claves `api_tracker_screenscraper` y `api_tracker_thegamesdb` |
+| `apiCounts[proveedor].Count` | `number` | Peticiones del mes en curso a ese proveedor | ≥ 0 | El evento `progress` (`frontend/src/App.svelte:59-63`) y `refreshAPICounts` (`frontend/src/App.svelte:227-239`), que lee las claves `api_tracker_screenscraper` y `api_tracker_thegamesdb` |
 
 ## Claves de configuración que toca la interfaz
 
@@ -243,10 +243,10 @@ El catálogo completo de claves, sus valores por defecto y quién las escribe es
 
 - **Lee** al arrancar: `naming_template`, `worker_count`, `requests_per_second`,
   `max_attempts`, `quota_limit_screenscraper`, `quota_limit_thegamesdb`, `search_by_hash`,
-  `search_by_name` (`frontend/src/App.svelte:98-105`) y los dos contadores
-  `api_tracker_*` (`frontend/src/App.svelte:217`, `:222`).
+  `search_by_name` (`frontend/src/App.svelte:109-116`) y los dos contadores
+  `api_tracker_*` (`frontend/src/App.svelte:228`, `:233`).
 - **Escribe** al pulsar `SYNC CHANGES`: `naming_template` y los cinco valores numéricos
-  (`frontend/src/App.svelte:195-202`).
+  (`frontend/src/App.svelte:206-214`).
 
 ## Hallazgos
 
@@ -260,11 +260,13 @@ El catálogo completo de claves, sus valores por defecto y quién las escribe es
   vuelve a guardar; el control real es el par de casillas por proveedor, que van a la
   credencial (`frontend/src/App.svelte:192-193`). El efecto de esas dos claves ya está
   recogido en [Configuración](../../operations/config.md#hallazgo-claves-que-el-frontend-lee-y-el-backend-no).
-- **`BaseURL` se borra en cada guardado.** La interfaz la envía siempre vacía
-  (`frontend/src/App.svelte:192-193`) y `SaveCredentials` sobrescribe la columna sin
-  protección (`internal/db/credentials.go:50`, `base_url=excluded.base_url`), a diferencia de
-  la contraseña y de la clave de API, que se conservan si llegan vacías
-  (`internal/db/credentials.go:48-49`).
+- **`BaseURL` ya no se borra en cada guardado.** *Corregido en `e6f9399`.* Antes, la interfaz la
+  enviaba siempre vacía (`frontend/src/App.svelte:192-193`) y `SaveCredentials` sobrescribía
+  la columna sin protección (`internal/db/credentials.go:50`, `base_url=excluded.base_url`),
+  a diferencia de la contraseña y de la clave de API, que se conservan si llegan vacías
+  (`internal/db/credentials.go:48-49`). Ahora una URL base vacía conserva la almacenada
+  (`internal/db/credentials.go:50`) y la interfaz envía la que leyó con las credenciales
+  (`frontend/src/App.svelte:94`, `:103`, `:203-204`).
 - **La insignia `N MATCHES` no es el número de coincidencias.** Muestra
   `matchedFiles.length` (`frontend/src/App.svelte:400`), que está acotado a 50 filas
   (`frontend/src/App.svelte:65`).
@@ -277,8 +279,9 @@ El catálogo completo de claves, sus valores por defecto y quién las escribe es
 
 - ¿Debe unificarse la convención de nombres de los modelos del puente (`snake_case` frente
   a `PascalCase`)? `TBD (owner: mantenedor del repositorio)`.
-- ¿Debe la interfaz poder editar `BaseURL` de un proveedor, o el backend debe dejar de
-  sobrescribir la columna? `TBD (owner: mantenedor del repositorio)`.
+- ¿Debe la interfaz poder editar `BaseURL` de un proveedor? Hoy el backend ya no sobrescribe
+  la columna cuando el valor llega vacío, pero la interfaz no tiene campo para editarla.
+  `TBD (owner: mantenedor del repositorio)`.
 - ¿El tope de 50 filas de la tabla debe ser configurable o eliminarlo? `TBD (owner:
   mantenedor del repositorio)`.
 

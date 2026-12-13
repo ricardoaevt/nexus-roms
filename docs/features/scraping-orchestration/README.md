@@ -11,7 +11,7 @@ sources:
   - internal/files/scanner.go
   - internal/renamer/renamer.go
   - internal/scraper/scraper.go
-verified: 3d3136e
+verified: 1dbbfdf9ae26b4a8e705d3bea67bb6ada5e41f51
 status: current
 ---
 
@@ -38,14 +38,15 @@ momento cuántos ficheros se han procesado y cuántos consumieron cuota.
 
 | Caso de uso | Qué ocurre | Código |
 |---|---|---|
-| Escanear una colección por primera vez | No hay sesión anterior para la ruta: se crea la sesión, se escanea el directorio y se encola cada ROM en estado `pending` | `internal/orchestrator/orchestrator.go:267-300` |
-| Reanudar una sesión interrumpida | La sesión más reciente es de la misma ruta y está `running`, `paused` o `stopped`: se reutiliza y solo se procesan los ficheros pendientes | `internal/orchestrator/orchestrator.go:267-272` |
-| Identificar un ROM | Cada worker calcula las huellas del fichero y consulta a los proveedores por hash y, si no hay respuesta, por nombre | `internal/orchestrator/orchestrator.go:411-539` |
-| Controlar la ejecución | El usuario pausa, reanuda o detiene: los workers esperan, se reanudan o abandonan el trabajo en curso | `internal/orchestrator/orchestrator.go:640-672` |
-| Agotar la cuota de un proveedor | El proveedor que alcanza su tope mensual deja de recibir peticiones y se avisa al usuario | `internal/orchestrator/orchestrator.go:477-497`, `internal/orchestrator/orchestrator.go:572-586` |
+| Escanear una colección por primera vez | No hay sesión anterior para la ruta: se crea la sesión, se escanea el directorio y se encola cada ROM en estado `pending` | `internal/orchestrator/orchestrator.go:295-344` |
+| Reanudar una sesión interrumpida | La sesión más reciente es de la misma ruta y está `running`, `paused` o `stopped`: se reutiliza y solo se procesan los ficheros pendientes | `internal/orchestrator/orchestrator.go:311-315` |
+| Identificar un ROM | Cada worker calcula las huellas del fichero y consulta a los proveedores por hash y, si no hay respuesta, por nombre | `internal/orchestrator/orchestrator.go:515-653` |
+| Controlar la ejecución | El usuario pausa, reanuda o detiene: los workers esperan, se reanudan o abandonan el trabajo en curso, y el estado se persiste en la sesión | `internal/orchestrator/orchestrator.go:765-808` |
+| Agotar la cuota de un proveedor | El proveedor que alcanza su tope mensual deja de recibir peticiones y se avisa al usuario | `internal/orchestrator/orchestrator.go:585-603`, `internal/orchestrator/orchestrator.go:633-639` |
 
-> Nota: el estado `paused` que el código acepta al reanudar nunca llega a escribirse en la
-> base de datos; el detalle está en los [hallazgos](states.md#hallazgos).
+> Nota: el estado `paused` se persiste en la sesión de la ejecución en curso, igual que la
+> reanudación (`running`); `stopped` es terminal para esa ejecución. El detalle está en los
+> [hallazgos](states.md#hallazgos).
 
 ## Componentes (C4 nivel 3)
 
@@ -98,18 +99,18 @@ flowchart TB
 
 | Componente | Responsabilidad | Código |
 |---|---|---|
-| `Orchestrator` | Estado de la ejecución: contexto de cancelación, estado de pausa, plantilla de nombres, número de workers y límite de peticiones | `internal/orchestrator/orchestrator.go:38-62` |
-| `Start` | Decide si reutiliza la sesión anterior o crea una nueva, encola los ficheros escaneados y lanza el `workerLoop` | `internal/orchestrator/orchestrator.go:251-313` |
-| `workerLoop` | Carga los ficheros pendientes, decide cuántos workers arranca, crea el limitador y el conjunto de proveedores saturados, y escribe el estado final de la sesión | `internal/orchestrator/orchestrator.go:315-370` |
-| `runWorker` | Bucle de un worker: espera la reanudación si la ejecución está en pausa, y entrega cada fichero a `processFile` | `internal/orchestrator/orchestrator.go:372-409` |
-| `processFile` | Ciclo de vida de un fichero: cuenta el intento, calcula la huella, consulta los proveedores por hash y por nombre, y escribe el estado y los metadatos | `internal/orchestrator/orchestrator.go:411-565` |
-| `applyMetadata` | Guarda los metadatos del juego, calcula el nombre nuevo con la plantilla y marca el fichero como `found` | `internal/orchestrator/orchestrator.go:588-638` |
-| `RateLimiter` | Depósito de tokens compartido por todos los workers de la ejecución: reparte las peticiones por segundo entre ellos | `internal/orchestrator/orchestrator.go:67-128` |
-| `cappedProviders` | Registro de los proveedores que alcanzaron su tope mensual: se omiten para el resto de la ejecución | `internal/orchestrator/orchestrator.go:135-189` |
+| `Orchestrator` | Estado de la ejecución: contexto de cancelación, estado de pausa, sesión y estado de la ejecución en curso, plantilla de nombres, número de workers y límite de peticiones | `internal/orchestrator/orchestrator.go:38-68` |
+| `Start` | Decide si reutiliza la sesión anterior o crea una nueva, encola los ficheros escaneados y lanza el `workerLoop` | `internal/orchestrator/orchestrator.go:295-361` |
+| `workerLoop` | Carga los ficheros pendientes, decide cuántos workers arranca, crea el limitador y el conjunto de proveedores saturados, y escribe el estado final de la sesión | `internal/orchestrator/orchestrator.go:419-474` |
+| `runWorker` | Bucle de un worker: espera la reanudación si la ejecución está en pausa, y entrega cada fichero a `processFile` | `internal/orchestrator/orchestrator.go:476-513` |
+| `processFile` | Ciclo de vida de un fichero: cuenta el intento, calcula la huella, consulta los proveedores por hash y por nombre, y escribe el estado y los metadatos | `internal/orchestrator/orchestrator.go:515-690` |
+| `applyMetadata` | Guarda los metadatos del juego, calcula el nombre nuevo con la plantilla y marca el fichero como `found` | `internal/orchestrator/orchestrator.go:713-763` |
+| `RateLimiter` | Depósito de tokens compartido por todos los workers de la ejecución: reparte las peticiones por segundo entre ellos | `internal/orchestrator/orchestrator.go:73-133` |
+| `cappedProviders` | Registro de los proveedores que alcanzaron su tope mensual: se omiten para el resto de la ejecución | `internal/orchestrator/orchestrator.go:179-232` |
 | `Progress` | Carga del evento `progress`: total, procesados, fichero actual, nombre propuesto, estado y contadores de cuota | `internal/orchestrator/orchestrator.go:27-36` |
-| `Pause` / `Resume` / `Stop` | Control de la ejecución: bandera de pausa con canal de reanudación, y cancelación del contexto | `internal/orchestrator/orchestrator.go:640-672` |
-| `GetPendingFiles` | Selecciona los ficheros que aún hay que procesar: excluye los ya identificados y los que agotaron sus intentos | `internal/db/sessions.go:197-234` |
-| `IncrementFileAttempts` | Incrementa y devuelve el contador de intentos del fichero, que decide si una sesión reanudada lo vuelve a encolar | `internal/db/sessions.go:169-195` |
+| `Pause` / `Resume` / `Stop` | Control de la ejecución: bandera de pausa con canal de reanudación, cancelación del contexto y persistencia del estado de la ejecución en su sesión | `internal/orchestrator/orchestrator.go:765-808` |
+| `GetPendingFiles` | Selecciona los ficheros que aún hay que procesar: excluye los ya identificados y los que agotaron sus intentos | `internal/db/sessions.go:229-265` |
+| `IncrementFileAttempts` | Incrementa y devuelve el contador de intentos del fichero, que decide si una sesión reanudada lo vuelve a encolar | `internal/db/sessions.go:169-188` |
 
 ## Dependencias
 
@@ -117,18 +118,18 @@ flowchart TB
 
 | Entrada | Para qué | Dónde se resuelve |
 |---|---|---|
-| Ruta raíz del escaneo | Directorio que se escanea y del que cuelgan los ficheros de la sesión | `internal/orchestrator/orchestrator.go:251` (`Start(rootPath)`) |
+| Ruta raíz del escaneo | Directorio que se escanea y del que cuelgan los ficheros de la sesión | `internal/orchestrator/orchestrator.go:295` (`Start(rootPath)`) |
 | Credenciales de los proveedores | Qué proveedores se consultan y si pueden buscar por hash o por nombre | `app.go:144-208` (`providerCredentials`, ScreenScraper y TheGamesDB) |
-| Claves de `config` | `naming_template`, `worker_count`, `requests_per_second`, `max_attempts`, `quota_limit_<proveedor>` y `api_tracker_<proveedor>` | `internal/orchestrator/orchestrator.go:191-223`, `internal/db/sessions.go:145-167`, `internal/scraper/scraper.go:160-245`; el significado y los valores por defecto están en [Configuración](../../operations/config.md) |
-| Ficheros del disco | Contenido que se calcula la huella y rutas que se guardan en la sesión | `internal/files/scanner.go:44-84`, `internal/files/hashing.go:26-52` |
+| Claves de `config` | `naming_template`, `worker_count`, `requests_per_second`, `max_attempts`, `quota_limit_<proveedor>` y `api_tracker_<proveedor>` | `internal/orchestrator/orchestrator.go:236-255`, `internal/db/sessions.go:145-167`, `internal/scraper/scraper.go:160-245`; el significado y los valores por defecto están en [Configuración](../../operations/config.md) |
+| Ficheros del disco | Contenido que se calcula la huella y rutas que se guardan en la sesión | `internal/files/scanner.go:43-87`, `internal/files/hashing.go:26-52` |
 
 **De lo que depende (código)**
 
 | Paquete | Qué aporta | Qué parte de la feature lo usa |
 |---|---|---|
-| `internal/files` | `ScanDirectory` (qué ficheros hay) y `HashFile` / `HashCompressedFile` (las huellas) | `internal/orchestrator/orchestrator.go:280`, `internal/orchestrator/orchestrator.go:439-444` |
-| `internal/renamer` | `DisplayName` (el nombre que ve el usuario) y `FormatName` (el nombre propuesto) | `internal/orchestrator/orchestrator.go:431`, `internal/orchestrator/orchestrator.go:598-611` |
-| `internal/scraper` | La interfaz `Scraper`, los metadatos y el sentinel `ErrQuotaLimitReached` | `internal/orchestrator/orchestrator.go:474-539` |
+| `internal/files` | `ScanDirectory` (qué ficheros hay) y `HashFile` / `HashCompressedFile` (las huellas) | `internal/orchestrator/orchestrator.go:324`, `internal/orchestrator/orchestrator.go:543-548` |
+| `internal/renamer` | `DisplayName` (el nombre que ve el usuario) y `FormatName` (el nombre propuesto) | `internal/orchestrator/orchestrator.go:535`, `internal/orchestrator/orchestrator.go:723-737` |
+| `internal/scraper` | La interfaz `Scraper`, los metadatos y el sentinel `ErrQuotaLimitReached` | `internal/orchestrator/orchestrator.go:580-653` |
 | `internal/db` | `sessions`, `session_files` y la configuración | `internal/db/sessions.go`, `internal/db/db.go:24-46` |
 
 **Lo que produce (salidas)**
@@ -137,8 +138,8 @@ flowchart TB
 |---|---|---|
 | Evento `progress` | La barra de avance, el nombre del fichero actual y el nombre propuesto | `app.go:226-233` (`runtime.EventsEmit(a.ctx, "progress", p)`) |
 | Estado de la sesión | `CheckPreviousSession` lo devuelve a la interfaz | `internal/db/sessions.go:87-91`, `app.go:108-141` |
-| Estado y metadatos de cada fichero | La tabla de coincidencias y el renombrado posterior | `internal/db/sessions.go:110-131` (`UpdateFileMetadata`) |
-| Contadores de cuota por proveedor | Se incluyen en cada `progress` | `internal/orchestrator/orchestrator.go:225-243` (`getAPICounts`) |
+| Estado y metadatos de cada fichero | La tabla de coincidencias y el renombrado posterior | `internal/db/sessions.go:110-125` (`UpdateFileMetadata`) |
+| Contadores de cuota por proveedor | Se incluyen en cada `progress` | `internal/orchestrator/orchestrator.go:269-284` (`getAPICounts`) |
 
 ## Documentos de esta feature
 

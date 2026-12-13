@@ -9,7 +9,7 @@ sources:
   - internal/db/migrations/001_initial_schema.sql
   - internal/orchestrator/orchestrator.go
   - app.go
-verified: 3d3136e
+verified: 1dbbfdf9ae26b4a8e705d3bea67bb6ada5e41f51
 status: current
 ---
 
@@ -60,10 +60,10 @@ erDiagram
 `SESSION_FILES` es la única entidad persistida: existe como tabla
 `session_files` (`internal/db/migrations/001_initial_schema.sql:18-35`). `SCANNED_FILE`,
 `FILE_HASHES` y `RENAME_RESULT` son **estructuras en memoria** que existen solo durante
-una llamada: `files.ScannedFile` (`internal/files/scanner.go:31`),
+una llamada: `files.ScannedFile` (`internal/files/scanner.go:32`),
 `files.FileHashes` (`internal/files/hashing.go:19`) y `renamer.RenameResult`
-(`internal/renamer/renamer.go:156`). `renamer.TemplateData`
-(`internal/renamer/renamer.go:12`) es la entrada de la plantilla y no aparece en el
+(`internal/renamer/renamer.go:157`). `renamer.TemplateData`
+(`internal/renamer/renamer.go:13`) es la entrada de la plantilla y no aparece en el
 diagrama por no tener salida persistida.
 
 ## Diccionario de datos
@@ -74,33 +74,37 @@ como `sql.NullString` en `db.SessionFile` (`internal/db/sessions.go:28`).
 
 | Campo | Tipo | Significado | Valores válidos | Quién lo escribe |
 |---|---|---|---|---|
-| `relative_path` | `TEXT NOT NULL` | Ruta del ROM relativa a la raíz de la sesión. Para un ROM suelto, la ruta del fichero; para un miembro de contenedor, la ruta **interna** del miembro | Ruta relativa con los separadores del sistema operativo. En un contenedor, la ruta del miembro tal como la guarda el archivo comprimido (`internal/files/scanner.go:164`, `:194`, `:220`) | `db.AddFile` (`internal/db/sessions.go:93`) desde el orquestador (`internal/orchestrator/orchestrator.go:291`) con `ScannedFile.RelativePath`; después de un renombrado, `db.UpdateFilePaths` (`internal/db/sessions.go:133`) desde `app.go:442` |
-| `filename` | `TEXT NOT NULL` | Nombre base del fichero o del miembro del contenedor; es el nombre sin directorios | Nombre de fichero sin ruta. Para un miembro de contenedor es `filepath.Base` de la ruta interna (`internal/files/scanner.go:165`) | `db.AddFile` (`internal/db/sessions.go:93`) y `db.UpdateFilePaths` (`internal/db/sessions.go:133`, con `filepath.Base` de la ruta nueva en `app.go:439`) |
-| `container_path` | `TEXT NULL` | Ruta del contenedor comprimido que guarda al ROM, relativa a la raíz de la sesión. Es `NULL` cuando el ROM va suelto | Ruta relativa de un `.zip`, `.rar` o `.7z`, o `NULL` | `db.AddFile` (`internal/db/sessions.go:93`) con `sql.NullString{Valid: f.ContainerPath != ""}` (`internal/orchestrator/orchestrator.go:291`); `db.UpdateFilePaths` (`internal/db/sessions.go:133`) tras renombrar el contenedor (`app.go:432`, `:435`) |
-| `hash_md5` | `TEXT NULL` | Huella MD5 del contenido del ROM (del miembro, si está en un contenedor) | 32 caracteres hexadecimales en minúscula. `NULL` hasta que se calcula | `db.UpdateFileMetadata` (`internal/db/sessions.go:110`) con el valor de `files.FileHashes.MD5` (`internal/orchestrator/orchestrator.go:454`), que sale de `hex.EncodeToString` (`internal/files/hashing.go:48`) |
-| `hash_sha1` | `TEXT NULL` | Huella SHA1 del contenido del ROM | 40 caracteres hexadecimales en minúscula. `NULL` hasta que se calcula | `db.UpdateFileMetadata` (`internal/db/sessions.go:110`) con `files.FileHashes.SHA1` (`internal/orchestrator/orchestrator.go:455`, `internal/files/hashing.go:49`) |
-| `hash_crc32` | `TEXT NULL` | Huella CRC32 (IEEE) del contenido del ROM | 8 caracteres hexadecimales en minúscula. `NULL` hasta que se calcula | `db.UpdateFileMetadata` (`internal/db/sessions.go:110`) con `files.FileHashes.CRC32` (`internal/orchestrator/orchestrator.go:456`, `internal/files/hashing.go:50`) |
-| `new_name` | `TEXT NULL` | Nombre propuesto para el fichero o el contenedor, **sin extensión** | Nombre ya saneado: sin `< > : " / \ | ? *`, sin grupos vacíos y sin separadores sobrantes (`internal/renamer/renamer.go:116`, `:120`, `:123`). `NULL` hasta que se identifica la ROM | `db.UpdateFileMetadata` (`internal/db/sessions.go:110`) con el valor que devuelve `renamer.FormatName` (`internal/orchestrator/orchestrator.go:598`, `:612`) |
+| `relative_path` | `TEXT NOT NULL` | Ruta del ROM relativa a la raíz de la sesión. Para un ROM suelto, la ruta del fichero; para un miembro de contenedor, la ruta **interna** del miembro | Ruta relativa con los separadores del sistema operativo. En un contenedor, la ruta del miembro tal como la guarda el archivo comprimido (`internal/files/scanner.go:193`, `:223`, `:252`) | `db.AddFile` (`internal/db/sessions.go:93`) desde el orquestador (`internal/orchestrator/orchestrator.go:334`) con `ScannedFile.RelativePath`; después de un renombrado, `db.UpdateFilePaths` (`internal/db/sessions.go:133`) desde `app.go:442` |
+| `filename` | `TEXT NOT NULL` | Nombre base del fichero o del miembro del contenedor; es el nombre sin directorios | Nombre de fichero sin ruta. Para un miembro de contenedor es `filepath.Base` de la ruta interna (`internal/files/scanner.go:194`) | `db.AddFile` (`internal/db/sessions.go:93`) y `db.UpdateFilePaths` (`internal/db/sessions.go:133`, con `filepath.Base` de la ruta nueva en `app.go:439`) |
+| `container_path` | `TEXT NULL` | Ruta del contenedor comprimido que guarda al ROM, relativa a la raíz de la sesión. Es `NULL` cuando el ROM va suelto | Ruta relativa de un `.zip`, `.rar` o `.7z`, o `NULL` | `db.AddFile` (`internal/db/sessions.go:93`) con `sql.NullString{Valid: f.ContainerPath != ""}` (`internal/orchestrator/orchestrator.go:334`); `db.UpdateFilePaths` (`internal/db/sessions.go:133`) tras renombrar el contenedor (`app.go:432`, `:435`) |
+| `hash_md5` | `TEXT NULL` | Huella MD5 del contenido del ROM (del miembro, si está en un contenedor) | 32 caracteres hexadecimales en minúscula. `NULL` hasta que se calcula | `db.UpdateFileMetadata` (`internal/db/sessions.go:110`) con el valor de `files.FileHashes.MD5` (`internal/orchestrator/orchestrator.go:558`), que sale de `hex.EncodeToString` (`internal/files/hashing.go:48`) |
+| `hash_sha1` | `TEXT NULL` | Huella SHA1 del contenido del ROM | 40 caracteres hexadecimales en minúscula. `NULL` hasta que se calcula | `db.UpdateFileMetadata` (`internal/db/sessions.go:110`) con `files.FileHashes.SHA1` (`internal/orchestrator/orchestrator.go:559`, `internal/files/hashing.go:49`) |
+| `hash_crc32` | `TEXT NULL` | Huella CRC32 (IEEE) del contenido del ROM | 8 caracteres hexadecimales en minúscula. `NULL` hasta que se calcula | `db.UpdateFileMetadata` (`internal/db/sessions.go:110`) con `files.FileHashes.CRC32` (`internal/orchestrator/orchestrator.go:560`, `internal/files/hashing.go:50`) |
+| `new_name` | `TEXT NULL` | Nombre propuesto para el fichero o el contenedor, **sin extensión** | Nombre ya saneado: sin `< > : " / \ | ? *`, sin grupos vacíos y sin separadores sobrantes (`internal/renamer/renamer.go:117`, `:120-121`, `:124`). `NULL` hasta que se identifica la ROM | `db.UpdateFileMetadata` (`internal/db/sessions.go:110`) con el valor que devuelve `renamer.FormatName` (`internal/orchestrator/orchestrator.go:723-737`) |
 
 ### Notas sobre el diccionario
 
 - **El nombre nuevo no lleva extensión**: la extensión se conserva del fichero original
-  en el momento del renombrado (`internal/renamer/renamer.go:193`, `:198`, `:202`).
+  en el momento del renombrado (`internal/renamer/renamer.go:260`, `:265`, `:269`).
 - **`new_name` es `NULL` hasta que hay metadatos**: si la ROM no se identifica, la
   plantilla nunca se aplica y el nombre propuesto no existe
-  (`internal/orchestrator/orchestrator.go:598`). El renombrador rechaza esa situación
+  (`internal/orchestrator/orchestrator.go:723-737`). El renombrador rechaza esa situación
   con el error `el archivo no tiene un nuevo nombre validado`
-  (`internal/renamer/renamer.go:180`).
+  (`internal/renamer/renamer.go:247`).
 - **`container_path` distingue los dos casos**: con valor, el ROM vive dentro de un
   contenedor y lo que se renombra es el contenedor; sin valor, el ROM va suelto. La
   regla está en un único sitio: `renamer.DisplayName`
-  (`internal/renamer/renamer.go:140`) y `renamer.OriginalName`
-  (`internal/renamer/renamer.go:150`).
+  (`internal/renamer/renamer.go:141`) y `renamer.OriginalName`
+  (`internal/renamer/renamer.go:151`).
 - **Las huellas no distinguen el contenedor**: se calculan sobre el contenido del ROM,
   no sobre el del archivo comprimido (`internal/files/hashing.go:68`, `:88`, `:115`).
 - **`relative_path` de un miembro no cambia al renombrar su contenedor**: el miembro
   conserva su nombre interno, así que la ruta interna no cambia
-  (`internal/renamer/renamer.go:260`).
+  (`internal/renamer/renamer.go:343-345`).
+- **El renombrado no borra las huellas ni los metadatos**: la fila se relee con
+  `GetFileByID`, que carga las mismas columnas que `UpdateFileMetadata` escribe, y se
+  vuelve a guardar con la misma operación
+  (`internal/db/sessions.go:190-217`, `:272-281`, `app.go:359`, `:421`, `:467`).
 
 ## Clasificación
 

@@ -5,7 +5,7 @@ sources:
   - app.go
   - internal/**/*.go
   - openspec/specs/**
-verified: 3d3136e
+verified: 1dbbfdf9ae26b4a8e705d3bea67bb6ada5e41f51
 status: current
 ---
 
@@ -19,11 +19,11 @@ término se define o se aplica; los documentos no vuelven a definirlos.
 | ROM | Fichero de juego con extensión reconocida (.nes, .sfc, .md, …) | Un archivo comprimido que contiene ROMs | `internal/files/scanner.go:16-20` (lista de extensiones) |
 | Contenedor | Archivo comprimido (.zip, .rar, .7z) que se renombra como una unidad | El miembro: cada ROM dentro del contenedor | `internal/files/scanner.go:22-24` |
 | Miembro | ROM contenida dentro de un contenedor; conserva su nombre interno al renombrar el contenedor | El contenedor, que es lo que se renombra en disco | `internal/renamer/renamer.go:186-212` |
-| Romset | Colección de ROMs sin relación entre sí dentro de un contenedor; se descarta durante el escaneo | Un juego con varios discos o DLCs, que sí se procesa | `internal/files/scanner.go:92-126` (`isValidArchiveCollection`) |
+| Romset | Colección de ROMs sin relación entre sí dentro de un contenedor; se descarta durante el escaneo cuando sus miembros tienen nombres base distintos | Un juego con varios discos o DLCs, que sí se procesa: con más de diez miembros se conserva si todos comparten el nombre base normalizado | `internal/files/scanner.go:98-134` (`isValidArchiveCollection`), `:136-155` (`shareSingleBaseName`) |
 | Hash | Huella de un fichero calculada en streaming: MD5, SHA1 y CRC32 en una sola lectura | El nombre nuevo del fichero | `internal/files/hashing.go:36-52` |
 | Plantilla de nombres | Patrón con tokens que produce el nombre nuevo de un fichero | El nombre original del fichero | `internal/renamer/renamer.go:93-97` |
 | Token de plantilla | Marcador `{Name}`, `{Region}`, … que se sustituye por un dato de los metadatos | Una variable de entorno | `internal/renamer/renamer.go:103-113` |
-| Duplicado | Fichero cuyo nombre destino ya existe; se mueve a `duplicados/` en lugar de sobrescribirse | Un fichero con el mismo contenido en otra carpeta | `internal/renamer/renamer.go:234-248` |
+| Duplicado | Fichero cuyo nombre destino ya existe; se mueve a `duplicados/` en lugar de sobrescribirse, con un sufijo `_sep_<hex>` único si el nombre también está ocupado ahí | Un fichero con el mismo contenido en otra carpeta | `internal/renamer/renamer.go:301-332`, `:182-235` |
 | Sesión | Ejecución de escaneo sobre un directorio raíz, con su estado y sus ficheros | La aplicación o el proceso | `internal/db/sessions.go` |
 | Fichero de sesión | Fila que representa un ROM dentro de una sesión, con su estado y sus metadatos | El fichero del disco | `internal/db/migrations/001_initial_schema.sql:18-35` |
 | Identificación | Búsqueda de los metadatos de un ROM en los proveedores activos, por hash o por nombre | El renombrado, que es una fase posterior | `internal/orchestrator/orchestrator.go:471-539` |

@@ -7,7 +7,7 @@ sources:
   - internal/scraper/screenscraper.go
   - internal/scraper/thegamesdb.go
   - internal/files/scanner.go
-verified: 3d3136e
+verified: 1dbbfdf9ae26b4a8e705d3bea67bb6ada5e41f51
 status: current
 ---
 

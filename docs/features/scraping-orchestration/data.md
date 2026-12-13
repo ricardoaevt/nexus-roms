@@ -8,7 +8,7 @@ sources:
   - internal/db/db.go
   - internal/orchestrator/orchestrator.go
   - app.go
-verified: 3d3136e
+verified: 1dbbfdf9ae26b4a8e705d3bea67bb6ada5e41f51
 status: current
 ---
 
@@ -59,8 +59,8 @@ erDiagram
 | Campo | Tipo | Significado | Valores válidos | Quién lo escribe |
 |---|---|---|---|---|
 | `id` | `INTEGER` | Identificador de la sesión; correlativo y monotono | Entero positivo | SQLite (`AUTOINCREMENT`, `internal/db/migrations/001_initial_schema.sql:9`); lo devuelve `CreateSession` (`internal/db/sessions.go:50-57`) |
-| `root_path` | `TEXT` | Directorio raíz del escaneo, tal y como lo pasó el usuario | Ruta absoluta del sistema de ficheros | `CreateSession` (`internal/db/sessions.go:50-57`), llamado desde `internal/orchestrator/orchestrator.go:274` |
-| `status` | `TEXT` | Estado de la sesión en la [máquina de estados](states.md) | `running`, `paused`, `completed`, `stopped`, `error` (ver [Estados](states.md)) | `UpdateSessionStatus` (`internal/db/sessions.go:87-91`), invocado desde `internal/orchestrator/orchestrator.go:269`, `:321` y `:363`, y desde `app.go:179` |
+| `root_path` | `TEXT` | Directorio raíz del escaneo, tal y como lo pasó el usuario | Ruta absoluta del sistema de ficheros | `CreateSession` (`internal/db/sessions.go:50-57`), llamado desde `internal/orchestrator/orchestrator.go:318` |
+| `status` | `TEXT` | Estado de la sesión en la [máquina de estados](states.md) | `running`, `paused`, `completed`, `stopped`, `error` (ver [Estados](states.md)) | `UpdateSessionStatus` (`internal/db/sessions.go:87-91`), invocado desde `internal/orchestrator/orchestrator.go:313` (reanudación), `:393` (`setRunStatus`, con la pausa y la reanudación) y `:414` (`finishRun`, al terminar la ejecución), y desde `app.go:179` |
 | `created_at` | `DATETIME` | Momento de la creación de la sesión | Marca de tiempo | SQLite, por defecto `CURRENT_TIMESTAMP` (`internal/db/migrations/001_initial_schema.sql:11`) |
 | `updated_at` | `DATETIME` | Momento del último cambio de estado | Marca de tiempo | SQLite, por defecto `CURRENT_TIMESTAMP`; `UpdateSessionStatus` lo reescribe con `CURRENT_TIMESTAMP` (`internal/db/sessions.go:88`) |
 
@@ -81,9 +81,9 @@ erDiagram
 | `year_metadata` | `TEXT` | Año del juego | Texto libre o `NULL` | `applyMetadata` (`internal/orchestrator/orchestrator.go:591`) |
 | `company_metadata` | `TEXT` | Compañía del juego | Texto libre o `NULL` | `applyMetadata` (`internal/orchestrator/orchestrator.go:592`) |
 | `new_name` | `TEXT` | Nombre propuesto para el fichero, sin extensión | Texto libre o `NULL` | `applyMetadata` (`internal/orchestrator/orchestrator.go:598-612`), con `renamer.FormatName` |
-| `status` | `TEXT` | Estado del fichero en la [máquina de estados](states.md) | `pending`, `hashing`, `scraping`, `found`, `not_found`, `renamed`, `error` (ver [Estados](states.md)) | El orquestador (`internal/orchestrator/orchestrator.go:424`, `:448`, `:457`, `:541`, `:593`) y la feature de renombrado (`app.go:421`, `app.go:463`) |
-| `error_message` | `TEXT` | Motivo por el que el fichero no llegó a identificarse | Texto libre o `NULL` | El orquestador, con el error de la huella (`internal/orchestrator/orchestrator.go:449`) o con la explicación del límite mensual (`internal/orchestrator/orchestrator.go:546-550`); la feature de renombrado, con el fallo del renombrado (`app.go:421`) |
-| `attempts` | `INTEGER` | Número de veces que se ha procesado el fichero | Entero ≥ 0 | `IncrementFileAttempts` (`internal/db/sessions.go:169-195`), invocado desde `internal/orchestrator/orchestrator.go:415`; la columna se añadió con `internal/db/migrations/002_attempts.sql` |
+| `status` | `TEXT` | Estado del fichero en la [máquina de estados](states.md) | `pending`, `hashing`, `scraping`, `found`, `not_found`, `renamed`, `error` (ver [Estados](states.md)) | El orquestador (`internal/orchestrator/orchestrator.go:528`, `:552`, `:561`, `:659`, `:665`, `:718`) y la feature de renombrado (`app.go:421`, `app.go:463`) |
+| `error_message` | `TEXT` | Motivo por el que el fichero no llegó a identificarse | Texto libre o `NULL` | El orquestador, con el error de la huella (`internal/orchestrator/orchestrator.go:553`), con el motivo del fallo del proveedor (`:660-663`) o con la explicación del límite mensual (`:670-674`); la feature de renombrado, con el fallo del renombrado (`app.go:421`) |
+| `attempts` | `INTEGER` | Número de veces que se ha procesado el fichero | Entero ≥ 0 | `IncrementFileAttempts` (`internal/db/sessions.go:169-188`), invocado desde `internal/orchestrator/orchestrator.go:519`; la columna se añadió con `internal/db/migrations/002_attempts.sql` |
 
 ## Notas sobre el modelo
 
@@ -95,15 +95,18 @@ erDiagram
   `PRAGMA table_info(session_files)` antes de ejecutar `ALTER TABLE`
   (`internal/db/db.go:61-75`), de modo que abrir una base de datos ya migrada no falla.
 - **El contador de intentos es el único límite de reintento**: `GetPendingFiles` deja fuera
-  los ficheros con `attempts >= max_attempts` (`internal/db/sessions.go:203-207`); `0` en
+  los ficheros con `attempts >= max_attempts` (`internal/db/sessions.go:236`, `:240-243`); `0` en
   `max_attempts` significa sin límite, igual que en el limitador de tasa.
-- **`GetPendingFiles` y `GetFileByID` no leen las columnas de metadatos**: sus `SELECT` solo
-  traen `id`, `session_id`, `relative_path`, `filename`, `container_path`, `status` y
-  `attempts` (`internal/db/sessions.go:203-204`) y, en el segundo caso, `new_name`
-  (`internal/db/sessions.go:237-241`), pero `UpdateFileMetadata` escribe **todas** las
-  columnas de datos (`internal/db/sessions.go:110-131`). Ver el hallazgo de
-  [Estados](states.md#hallazgos) sobre lo que eso supone al reanudar una sesión y al
-  renombrar un fichero.
+- **`GetPendingFiles` y `GetFileByID` cargan las mismas columnas que `UpdateFileMetadata`
+  escribe**: las dos consultas usan la lista compartida `sessionFileColumns` y el mismo
+  lector `scanSessionFile`, así que un fichero releído llega con sus huellas, sus
+  metadatos, su nombre propuesto y su mensaje de error, y el siguiente guardado no los
+  borra (`internal/db/sessions.go:190-217`, `:229-265`, `:272-281`).
+  > Corregido en `e4eeb1f`: antes, las dos consultas seleccionaban solo `id`,
+  > `session_id`, `relative_path`, `filename`, `container_path`, `status` y `attempts`, y
+  > `GetFileByID` además `new_name`, mientras que `UpdateFileMetadata` escribía todas las
+  > columnas de datos: un fichero re-encolado perdía sus huellas y sus metadatos, y un
+  > renombrado los borraba.
 - **Los datos de la tabla no se cifran**: solo las credenciales se cifran; ver
   [Clasificación de datos](../../security/data-classification.md).
 - **No hay política de borrado**: ninguna sentencia del repositorio borra sesiones ni

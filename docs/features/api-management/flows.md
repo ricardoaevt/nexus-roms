@@ -11,7 +11,7 @@ sources:
   - internal/db/config.go
   - internal/orchestrator/orchestrator.go
   - app.go
-verified: 3d3136e
+verified: 1dbbfdf9ae26b4a8e705d3bea67bb6ada5e41f51
 status: current
 ---
 
@@ -128,7 +128,7 @@ sequenceDiagram
   (`internal/scraper/screenscraper.go:264-266`).
 - El contador se incrementa **antes** de la llamada (`internal/scraper/scraper.go:244`),
   así que una petición que luego falla por red sigue consumiendo cuota.
-- Un 404 no es un error: el cliente devuelve `(nil, nil)` y el orquestador pasa a la
+- Un 404 no es un error en los dos proveedores: el cliente devuelve `(nil, nil)` y el orquestador pasa a la
   búsqueda por nombre (`internal/scraper/screenscraper.go:243-246`).
 - Un cuerpo que empieza por `<` se rechaza como HTML en lugar de JSON
   (`internal/scraper/screenscraper.go:257-259`).

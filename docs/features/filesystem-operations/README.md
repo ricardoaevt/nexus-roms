@@ -7,7 +7,7 @@ sources:
   - internal/renamer/renamer.go
   - internal/orchestrator/orchestrator.go
   - app.go
-verified: 3d3136e
+verified: 1dbbfdf9ae26b4a8e705d3bea67bb6ada5e41f51
 status: current
 ---
 
@@ -49,7 +49,7 @@ frontend: sus tres puntos de entrada son `files.ScanDirectory`, `files.HashFile`
    contenedores, con su ruta relativa (`internal/files/scanner.go:42`).
 2. **Descartar una recopilación**: dejar fuera un contenedor que mezcla juegos sin
    relación y conservar, en cambio, uno con varios discos o DLCs del mismo título
-   (`internal/files/scanner.go:92`).
+   (`internal/files/scanner.go:98`).
 3. **Medir una ROM**: obtener sus tres huellas en una sola lectura del disco, sin
    extraer el ROM del contenedor (`internal/files/hashing.go:26`, `:36`, `:55`).
 4. **Proponer un nombre**: construir el nombre nuevo con la plantilla configurada y los
@@ -57,7 +57,7 @@ frontend: sus tres puntos de entrada son `files.ScanDirectory`, `files.HashFile`
    operativo rechace (`internal/renamer/renamer.go:93`).
 5. **Renombrar sin perder nada**: renombrar el fichero o el contenedor y, si el destino
    ya existe, mover el resultado a `duplicados/` conservando la jerarquía original
-   (`internal/renamer/renamer.go:176`).
+   (`internal/renamer/renamer.go:243`).
 
 ## Componentes (C4 nivel 3)
 
@@ -89,30 +89,33 @@ flowchart LR
 
 | Componente | Responsabilidad | Código |
 |---|---|---|
-| Escáner | Recorre el árbol de directorios, salta la carpeta `duplicados`, clasifica por extensión y devuelve los ficheros encontrados junto con los errores de los contenedores que no se pudieron listar | `internal/files/scanner.go:42` (`ScanDirectory`) |
-| Listador de contenedores | Abre un `.zip`, `.rar` o `.7z` y devuelve sus miembros con extensión de ROM, con la ruta del contenedor | `internal/files/scanner.go:141` (`listArchiveContents`), `:154`, `:173`, `:203` |
-| Filtro de romsets | Decide si los miembros de un contenedor forman un conjunto relacionado o una recopilación que hay que descartar | `internal/files/scanner.go:92` (`isValidArchiveCollection`), `:128` (`longestCommonPrefix`) |
+| Escáner | Recorre el árbol de directorios, salta la carpeta `duplicados`, clasifica por extensión y devuelve los ficheros encontrados junto con los errores de los contenedores que no se pudieron listar | `internal/files/scanner.go:43` (`ScanDirectory`) |
+| Listador de contenedores | Abre un `.zip`, `.rar` o `.7z` y devuelve sus miembros con extensión de ROM, con la ruta del contenedor | `internal/files/scanner.go:170` (`listArchiveContents`), `:183`, `:202`, `:232` |
+| Filtro de romsets | Decide si los miembros de un contenedor forman un conjunto relacionado o una recopilación que hay que descartar: con diez miembros o menos, por el prefijo común; con más de diez, por el nombre base normalizado que comparten | `internal/files/scanner.go:98` (`isValidArchiveCollection`), `:157` (`longestCommonPrefix`), `:138` (`shareSingleBaseName`) |
 | Calculador de hash | Calcula MD5, SHA1 y CRC32 en una sola lectura, con un `io.MultiWriter` sobre los tres resúmenes | `internal/files/hashing.go:36` (`calculateHashes`), `:26` (`HashFile`), `:55` (`HashCompressedFile`) |
-| Motor de plantillas | Sustituye los tokens de la plantilla, elimina los grupos vacíos que dejan y normaliza los separadores sobrantes | `internal/renamer/renamer.go:93` (`FormatName`), `:43` (`removeEmptyGroups`), `:54` (`removeEmptyGroupOnce`) |
-| Saneador de nombres | Sustituye por `-` los caracteres que no son válidos en un nombre de fichero y recorta los espacios de los extremos | `internal/renamer/renamer.go:31` (`invalidFileNameChars`), `:34` (`sanitizeName`) |
-| Identidad de un ROM | Define el nombre que identifica a un ROM en la interfaz (el contenedor si lo hay) y el nombre original que se usa como reserva | `internal/renamer/renamer.go:140` (`DisplayName`), `:150` (`OriginalName`) |
-| Renombrador en disco | Renombra el fichero o el contenedor, resuelve la colisión con `duplicados/` y devuelve dónde acabó cada cosa | `internal/renamer/renamer.go:156` (`RenameResult`), `:176` (`RenameFileWithResult`) |
+| Motor de plantillas | Sustituye los tokens de la plantilla, elimina los grupos vacíos que dejan y normaliza los separadores sobrantes | `internal/renamer/renamer.go:94` (`FormatName`), `:44` (`removeEmptyGroups`), `:55` (`removeEmptyGroupOnce`) |
+| Saneador de nombres | Sustituye por `-` los caracteres que no son válidos en un nombre de fichero y recorta los espacios de los extremos | `internal/renamer/renamer.go:32` (`invalidFileNameChars`), `:35` (`sanitizeName`) |
+| Identidad de un ROM | Define el nombre que identifica a un ROM en la interfaz (el contenedor si lo hay) y el nombre original que se usa como reserva | `internal/renamer/renamer.go:141` (`DisplayName`), `:151` (`OriginalName`) |
+| Renombrador en disco | Renombra el fichero o el contenedor, resuelve la colisión con `duplicados/` y devuelve dónde acabó cada cosa | `internal/renamer/renamer.go:157` (`RenameResult`), `:243` (`RenameFileWithResult`) |
 
 ## Reglas que fija el código
 
 | Regla | Detalle | Código |
 |---|---|---|
-| Extensiones de ROM reconocidas | `.nes`, `.sfc`, `.smc`, `.gb`, `.gbc`, `.gba`, `.n64`, `.z64`, `.v64`, `.md`, `.gen`, `.sms`, `.gg`, `.pce`, `.cue`, `.bin`, `.iso`, `.chd` | `internal/files/scanner.go:16` |
-| Contenedores reconocidos | `.zip`, `.rar`, `.7z` | `internal/files/scanner.go:22` |
-| La carpeta `duplicados` no se escanea | Cualquier directorio llamado exactamente `duplicados` se salta, a cualquier profundidad | `internal/files/scanner.go:51` |
-| El escaneo no extrae nada | Los contenedores se abren en solo lectura; ningún miembro se escribe en el disco | `internal/files/scanner.go:154`, `:173`, `:203` |
-| Un contenedor ilegible no se ignora en silencio | El error se acumula y se devuelve junto con los ficheros escaneados | `internal/files/scanner.go:44`, `:72`, `:86` |
+| Extensiones de ROM reconocidas | `.nes`, `.sfc`, `.smc`, `.gb`, `.gbc`, `.gba`, `.n64`, `.z64`, `.v64`, `.md`, `.gen`, `.sms`, `.gg`, `.pce`, `.cue`, `.bin`, `.iso`, `.chd` | `internal/files/scanner.go:17` |
+| Contenedores reconocidos | `.zip`, `.rar`, `.7z` | `internal/files/scanner.go:23` |
+| La carpeta `duplicados` no se escanea | Cualquier directorio llamado exactamente `duplicados` se salta, a cualquier profundidad | `internal/files/scanner.go:52` |
+| El escaneo no extrae nada | Los contenedores se abren en solo lectura; ningún miembro se escribe en el disco | `internal/files/scanner.go:183`, `:202`, `:232` |
+| Un contenedor ilegible no se ignora en silencio | El error se acumula y se devuelve junto con los ficheros escaneados | `internal/files/scanner.go:43`, `:72-73`, `:87` |
+| Un contenedor de más de diez miembros se conserva si es un único título | Todos sus miembros comparten el nombre base normalizado: sin extensión y sin el marcador final de disco, revisión o parte | `internal/files/scanner.go:105-109`, `:136-155` |
 | Las tres huellas salen de una sola lectura | Un `io.MultiWriter` alimenta MD5, SHA1 y CRC32 a la vez | `internal/files/hashing.go:36` |
-| Caracteres no válidos en un nombre | `<`, `>`, `:`, `"`, `/`, `\`, `|`, `?` y `*` se sustituyen por `-` | `internal/renamer/renamer.go:31` |
-| Un token vacío no deja rastro | El grupo vacío que deja (`"Game ()"`) se elimina con sus corchetes | `internal/renamer/renamer.go:43` |
-| Sin nombre utilizable se conserva el original | Si falta `{Name}` o el resultado queda vacío, se usa el nombre original del fichero | `internal/renamer/renamer.go:125` |
-| Lo que se renombra es el contenedor | El contenedor se renombra como una unidad; el miembro conserva su nombre dentro | `internal/renamer/renamer.go:189` |
-| Nunca se sobrescribe un fichero | Si el destino existe, el fichero va a `duplicados/` con su jerarquía relativa | `internal/renamer/renamer.go:234` |
+| Caracteres no válidos en un nombre | `<`, `>`, `:`, `"`, `/`, `\`, `|`, `?` y `*` se sustituyen por `-` | `internal/renamer/renamer.go:32` |
+| Un token vacío no deja rastro | El grupo vacío que deja (`"Game ()"`) se elimina con sus corchetes | `internal/renamer/renamer.go:44` |
+| Sin nombre utilizable se conserva el original | Si falta `{Name}` o el resultado queda vacío, se usa el nombre original del fichero | `internal/renamer/renamer.go:126-129` |
+| Lo que se renombra es el contenedor | El contenedor se renombra como una unidad; el miembro conserva su nombre dentro | `internal/renamer/renamer.go:256-266` |
+| Nunca se sobrescribe un fichero | Si el destino existe, el fichero va a `duplicados/` con su jerarquía relativa | `internal/renamer/renamer.go:306-332` |
+| El destino se comprueba antes de renombrar | Solo "no existe" significa destino libre; cualquier otro error aborta el renombrado | `internal/renamer/renamer.go:205-213` |
+| El sufijo del duplicado no se repite | Los nanosecondos completos en hexadecimal, con el destino comprobado antes de cada intento | `internal/renamer/renamer.go:182-199`, `:215-235` |
 
 ## Dependencias
 
@@ -153,9 +156,10 @@ directorios y renombra ficheros. No hace red, ni escribe fuera de la raíz de la
   es silencioso: `isValidArchiveCollection` solo devuelve un booleano y el motivo no
   llega a ninguna parte (`internal/files/scanner.go:75`).
   `TBD (owner: mantenedor del repositorio)`.
-- ¿Los umbrales del filtro de romsets (más de 10 miembros, prefijo común de 4 caracteres,
-  30 % del nombre más corto) deben ser configurables? Hoy son constantes escritas en el
-  código, sin nombre ni configurable (`internal/files/scanner.go:99`, `:110`, `:121`).
+- ¿Los umbrales del filtro de romsets (el prefijo común de 4 caracteres, el 30 % del nombre
+  más corto y la marca de disco, revisión o parte que se normaliza) deben ser
+  configurables? Hoy son constantes escritas en el código, sin nombre ni configurable
+  (`internal/files/scanner.go:93`, `:118`, `:129`).
   `TBD (owner: mantenedor del repositorio)`.
 - ¿El salto de la carpeta `duplicados` debe aplicar solo a la carpeta que crea el propio
   renombrador? Hoy el escaneo salta cualquier directorio llamado `duplicados`, a

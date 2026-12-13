@@ -6,7 +6,7 @@ sources:
   - internal/db/credentials.go
   - internal/crypto/crypto.go
   - internal/scraper/scraper.go
-verified: 3d3136e
+verified: 1dbbfdf9ae26b4a8e705d3bea67bb6ada5e41f51
 status: current
 ---
 
@@ -42,6 +42,9 @@ Clases usadas: **público** · **interno** · **personal (PII)** · **restringid
 4. El nivel de clasificación delata el hecho de que la clave de cifrado viaja dentro del
    binario: la protección real de las credenciales es el permiso de lectura del fichero
    `roms_renamer.db` en el sistema de ficheros.
+5. La URL base de un proveedor se conserva cuando el valor recibido está vacío
+   (`internal/db/credentials.go:50`): guardar los ajustes no borra la URL configurada a
+   mano, que es la que decide a qué host se envían las credenciales.
 
 ## Open questions
 

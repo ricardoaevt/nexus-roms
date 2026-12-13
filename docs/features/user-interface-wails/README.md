@@ -13,7 +13,7 @@ sources:
   - frontend/wailsjs/runtime/runtime.js
   - app.go
   - main.go
-verified: 3d3136e
+verified: 1dbbfdf9ae26b4a8e705d3bea67bb6ada5e41f51
 status: current
 ---
 
@@ -25,7 +25,7 @@ Svelte 5 sobre el puente de Wails, embebida en el binario (`main.go:15-16`,
 `//go:embed all:frontend/dist`).
 
 Todo el **comportamiento** de la interfaz vive en un solo componente:
-`frontend/src/App.svelte` (766 líneas). El resto es el punto de entrada
+`frontend/src/App.svelte` (777 líneas). El resto es el punto de entrada
 (`frontend/src/main.js`), la hoja de estilos (`frontend/src/style.css`) y el HTML
 (`frontend/index.html`). No hay router, ni store global, ni librerías de estado: el
 componente declara sus variables reactivas, importa los métodos del backend y escucha el
@@ -117,13 +117,13 @@ flowchart TB
 | Componente | Responsabilidad | Código |
 |---|---|---|
 | Shell y navegación | Ventana, logo y las dos pestañas `DASHBOARD` / `SETTINGS`; monta el componente en el DOM | `frontend/src/App.svelte:296-311`, `frontend/src/main.js:1-9`, `frontend/index.html:9-10` |
-| Control de sesión | Ruta de solo lectura, botón de carpeta y los botones `START ENGINE`, `Pause`, `Resume` y `Stop` | `frontend/src/App.svelte:318-355` |
-| Analítica de escaneo | Porcentaje, barra de progreso, contadores `Processed` / `Queue` y la línea `Live Stream` | `frontend/src/App.svelte:357-386` |
-| Tabla de coincidencias | Filas `Original Filename` / `Proposed Name`, casilla de marcado, botón `RENAME SELECTED` e insignia `N MATCHES` | `frontend/src/App.svelte:391-446` |
-| Consola de salida | Últimos 100 mensajes con marca de tiempo y color por tipo | `frontend/src/App.svelte:448-464`, `frontend/src/style.css:314-343` |
-| Ajustes | Credenciales de los dos proveedores, plantilla de nombres, workers, tasa, intentos y cuotas | `frontend/src/App.svelte:469-577` |
-| Modales | Sesión previa detectada y resumen de errores de renombrado | `frontend/src/App.svelte:595-671`, `frontend/src/App.svelte:683-711` |
-| Capa de estado | Superposición `ENGINE ACTIVE` con spinner y contador de ficheros procesados | `frontend/src/App.svelte:673-681`, `frontend/src/style.css:473-499` |
+| Control de sesión | Ruta de solo lectura, botón de carpeta y los botones `START ENGINE`, `Pause`, `Resume` y `Stop` | `frontend/src/App.svelte:329-364` |
+| Analítica de escaneo | Porcentaje, barra de progreso, contadores `Processed` / `Queue` y la línea `Live Stream` | `frontend/src/App.svelte:368-398` |
+| Tabla de coincidencias | Filas `Original Filename` / `Proposed Name`, casilla de marcado, botón `RENAME SELECTED` e insignia `N MATCHES` | `frontend/src/App.svelte:400-446` |
+| Consola de salida | Últimos 100 mensajes con marca de tiempo y color por tipo | `frontend/src/App.svelte:462-478`, `frontend/src/style.css:314-343` |
+| Ajustes | Credenciales de los dos proveedores, plantilla de nombres, workers, tasa, intentos y cuotas | `frontend/src/App.svelte:479-591` |
+| Modales | Sesión previa detectada y resumen de errores de renombrado | `frontend/src/App.svelte:606-680`, `frontend/src/App.svelte:694-722` |
+| Capa de estado | Superposición `ENGINE ACTIVE` con spinner y contador de ficheros procesados | `frontend/src/App.svelte:684-691`, `frontend/src/style.css:473-499` |
 | Puente de Wails | Enlazados tipados, modelos serializados y runtime de eventos | `frontend/wailsjs/go/main/App.d.ts`, `frontend/wailsjs/go/models.ts`, `frontend/wailsjs/runtime/runtime.js` |
 | Backend Go | Métodos vinculados de `App` y emisión del evento `progress` | `app.go`, `main.go:46-58` |
 
@@ -136,14 +136,14 @@ superficie JavaScript y modelos— está en el [contrato de la API](../../api/wa
 aquí no se repite.
 
 En sentido contrario, el backend emite **un solo evento** hacia la interfaz, `progress`, que
-la interfaz escucha con `EventsOn` (`frontend/src/App.svelte:53`).
+la interfaz escucha con `EventsOn` (`frontend/src/App.svelte:57`).
 
 ### Indicadores de estado no bloqueantes
 
 La capa `ENGINE ACTIVE` es un `position: fixed` sobre toda la ventana con
 `pointer-events: all` (`frontend/src/style.css:473-486`), es decir, **intercepta los clics**.
 Para que no bloquee el control del escaneo, la tarjeta "Session control" se eleva a
-`z-index: 1001` mientras `isScraping` es cierto (`frontend/src/App.svelte:318`), por encima
+`z-index: 1001` mientras `isScraping` es cierto (`frontend/src/App.svelte:329`), por encima
 del `z-index: 999` de la capa (`frontend/src/style.css:478`): `Pause` y `Stop` siguen siendo
 pulsables. Es el comportamiento que exige
 [`openspec/specs/user-interface-wails/spec.md`](../../../openspec/specs/user-interface-wails/spec.md)
@@ -169,18 +169,18 @@ método.
 ## Hallazgos
 
 - **La insignia de versión no está ligada al proyecto.** El pie muestra `v1.2.0-ELITE`
-  escrito en el marcado (`frontend/src/App.svelte:589`), mientras `wails.json:5` declara
+  escrito en el marcado (`frontend/src/App.svelte:600`), mientras `wails.json:5` declara
   `"version": "1.1.0"`. Ningún código construye la insignia.
 - **Los rótulos de la interfaz están en inglés** (`DASHBOARD`, `SETTINGS`, `START ENGINE`,
   `Engine Configuration`) y `frontend/index.html:2` declara `lang="en"`, aunque la
   documentación del repositorio está en español.
-- **La tabla de coincidencias está acotada a 50 filas** (`frontend/src/App.svelte:65`,
+- **La tabla de coincidencias está acotada a 50 filas** (`frontend/src/App.svelte:68-69`,
   `matchedFiles.slice(0, 49)`) pero la insignia `N MATCHES` muestra `matchedFiles.length`
-  (`frontend/src/App.svelte:400`): el número que ve el usuario es el de filas retenidas, no
+  (`frontend/src/App.svelte:411`): el número que ve el usuario es el de filas retenidas, no
   el de coincidencias encontradas. El detalle está en [data.md](data.md).
 - **El máximo `max="16"` del campo de workers no se valida al guardar**: el atributo HTML
   solo restringe los botones del control numérico, y `saveNumberSetting` solo comprueba el
-  mínimo (`frontend/src/App.svelte:198`, `frontend/src/App.svelte:175-188`). Escribir 99
+  mínimo (`frontend/src/App.svelte:558`, `frontend/src/App.svelte:180-199`). Escribir 99
   guarda 99.
 
 ## Open questions

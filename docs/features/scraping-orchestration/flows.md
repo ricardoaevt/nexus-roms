@@ -8,7 +8,7 @@ sources:
   - internal/scraper/retry.go
   - internal/scraper/scraper.go
   - frontend/src/App.svelte
-verified: 3d3136e
+verified: 1dbbfdf9ae26b4a8e705d3bea67bb6ada5e41f51
 status: current
 ---
 
@@ -64,11 +64,11 @@ sequenceDiagram
   (`app.go:206-208`).
 - Si el escaneo falla pero devuelve ficheros, la ejecución continúa con los que sí se
   leyeron; si no devuelve ninguno, `Start` devuelve `scan directory %q: %w`
-  (`internal/orchestrator/orchestrator.go:280-289`).
+  (`internal/orchestrator/orchestrator.go:325-332`).
 - Si `GetPendingFiles` falla, `workerLoop` marca la sesión como `error` y emite
-  `progress{status: "error"}` (`internal/orchestrator/orchestrator.go:316-330`).
+  `progress{status: "error"}` (`internal/orchestrator/orchestrator.go:419-435`).
 - Un contenedor ilegible no aborta el escaneo: su error se acumula y se informa junto con
-  los ficheros sanos (`internal/files/scanner.go:44-84`).
+  los ficheros sanos (`internal/files/scanner.go:43-87`).
 
 ## 2. Reanudación de una sesión existente
 
@@ -108,7 +108,7 @@ sequenceDiagram
   descendente, `internal/db/sessions.go:59-72`): si entre medias se escaneó otra carpeta, la
   sesión anterior de esta ruta no se reutiliza y se crea una nueva.
 - Un fichero que falló más de `max_attempts` veces queda fuera de la selección y no se
-  reprocesa (`internal/db/sessions.go:203-207`); su contador se consulta en cada
+  reprocesa (`internal/db/sessions.go:240-243`); su contador se consulta en cada
   `GetPendingFiles` (`internal/db/sessions.go:145-167`).
 - El modal aparece también cuando la sesión anterior está `completed`, porque
   `CheckPreviousSession` solo compara la ruta (`app.go:132-135`).
@@ -127,12 +127,14 @@ sequenceDiagram
     F->>A: PauseScraping()
     A->>O: Pause()
     O->>O: isPaused = 1 (comparación atómica)
+    O->>D: UpdateSessionStatus(sesión en curso, paused)
     O-->>F: progress{status: paused}
     Note over W: termina el fichero que tiene en curso<br/>y se detiene en la cola
     U->>F: Pulsa "Reanudar"
     F->>A: ResumeScraping()
     A->>O: Resume()
     O->>O: isPaused = 0 y close(resumeChan)
+    O->>D: UpdateSessionStatus(sesión en curso, running)
     O-->>W: el canal cerrado despierta al worker
     O-->>F: progress{status: running}
     W->>P: SearchByHash(ctx, query)
@@ -141,12 +143,14 @@ sequenceDiagram
 **Rutas de fallo**
 
 - La pausa no interrumpe un fichero: el worker termina el que tiene en curso y solo se
-  detiene al pedir el siguiente (`internal/orchestrator/orchestrator.go:379-400`).
+  detiene al pedir el siguiente (`internal/orchestrator/orchestrator.go:479-511`).
 - El worker relee la bandera de pausa mientras sostiene el mutex, para que una reanudación
   ocurrida entre la comprobación y la espera no lo deje bloqueado en un canal que nadie
-  va a cerrar (`internal/orchestrator/orchestrator.go:388-394`).
-- El estado de pausa **no se guarda en la base de datos**: solo se emite en el evento
-  `progress` (`internal/orchestrator/orchestrator.go:640-645`). Ver los
+  va a cerrar (`internal/orchestrator/orchestrator.go:492-503`).
+- El estado de pausa **se guarda en la base de datos**: la pausa persiste `paused` y la
+  reanudación `running` en la sesión de la ejecución en curso, bajo el mismo mutex que
+  ordena las llamadas de control
+  (`internal/orchestrator/orchestrator.go:765-794`). Ver los
   [hallazgos](states.md#hallazgos).
 
 ## 4. Parada
@@ -164,6 +168,7 @@ sequenceDiagram
     F->>A: StopScraping()
     A->>O: Stop()
     O->>O: cancel() del contexto
+    O->>D: UpdateSessionStatus(sesión en curso, stopped)
     O->>O: Resume() para liberar a los workers en pausa
     O-->>F: progress{status: running}
     Note over P: la petición en curso se cancela<br/>por el contexto
@@ -177,11 +182,14 @@ sequenceDiagram
 **Rutas de fallo**
 
 - El estado final `stopped` se decide por el contexto, no por una llamada explícita:
-  `ctx.Err() != nil` (`internal/orchestrator/orchestrator.go:359-362`).
+  `ctx.Err() != nil` (`internal/orchestrator/orchestrator.go:463-466`).
 - Un fichero a medias conserva su estado transitorio en la base de datos
-  (`internal/orchestrator/orchestrator.go:483-486`, `:519-522`). Ver los
+  (`internal/orchestrator/orchestrator.go:591-593`, `:629-631`). Ver los
   [hallazgos](states.md#hallazgos).
-- `Stop` reanuda a los workers en pausa para que no esperen al canal (`internal/orchestrator/orchestrator.go:670`).
+- `Stop` reanuda a los workers en pausa para que no esperen al canal
+  (`internal/orchestrator/orchestrator.go:806`), y marca la sesión como `stopped` antes de
+  liberarlos: el estado persistido no puede volver a `running`
+  (`internal/orchestrator/orchestrator.go:802-805`).
 
 ## 5. Agotamiento de la cuota de un proveedor
 
@@ -214,12 +222,15 @@ sequenceDiagram
   con `ErrQuotaLimitReached` y no se envía ninguna petición
   (`internal/scraper/scraper.go:225-245`).
 - El proveedor saturado no vuelve a recibir peticiones en el resto de la ejecución
-  (`internal/orchestrator/orchestrator.go:477`, `:513`), pero los ficheros que no pudieron
+  (`internal/orchestrator/orchestrator.go:585`, `:623`), pero los ficheros que no pudieron
   buscarse terminan en `not_found` con el motivo en `error_message`
-  (`internal/orchestrator/orchestrator.go:541-552`).
+  (`internal/orchestrator/orchestrator.go:664-676`).
+- Un fallo permanente del proveedor (401, 403 o 429) es otra cosa: el fichero termina en
+  `error` con el motivo del fallo en `error_message`, y `not_found` queda para el juego que
+  ningún proveedor conoce (`internal/orchestrator/orchestrator.go:655-663`).
 - El mismo fichero se queda sin buscar si todos los proveedores están saturados; el
   siguiente intento del fichero lo reintenta en la siguiente ejecución, hasta
-  `max_attempts` (`internal/db/sessions.go:203-207`).
+  `max_attempts` (`internal/db/sessions.go:240-243`).
 - La guía de operación de este caso está en
   [Cuota de proveedor agotada](../../operations/runbooks/cuota-de-proveedor-agotada.md).
 
@@ -245,9 +256,9 @@ sequenceDiagram
 **Rutas de fallo**
 
 - El estado final se escribe **antes** del último evento: el frontend que lo recibe ya
-  puede leer el estado de la sesión (`internal/orchestrator/orchestrator.go:358-369`).
+  puede leer el estado de la sesión (`internal/orchestrator/orchestrator.go:462-473`).
 - Si la escritura del estado falla, el fallo se queda en el registro y el evento final se
-  emite igualmente (`internal/orchestrator/orchestrator.go:363-369`).
+  emite igualmente (`internal/orchestrator/orchestrator.go:467-473`).
 - `app.go` libera la bandera de ejecución cuando el estado es `completed`, `stopped` o
   `error` (`app.go:226-233`), de modo que la interfaz puede volver a iniciar un escaneo.
 
@@ -279,32 +290,41 @@ sequenceDiagram
         else error permanente
             P-->>R: respuesta 401, 403 o 429
             R-->>O: no se reintenta
+            O->>O: guarda el motivo del fallo del proveedor
         else el proveedor responde
             P-->>R: metadatos
             R-->>O: metadatos
             O->>D: UpdateFileMetadata(status = found, new_name)
         end
     end
+    alt ningún proveedor identificó el fichero y alguno falló
+        O->>D: UpdateFileMetadata(status = error, error_message con el motivo)
+    else ningún proveedor falló
+        O->>D: UpdateFileMetadata(status = not_found)
+    end
 ```
 
 **Rutas de fallo y reintentos**
 
 - El contador de intentos se incrementa **antes** de procesar, incluso si el fichero va a
-  fallar (`internal/orchestrator/orchestrator.go:415-422`): es el que impide que una sesión
+  fallar (`internal/orchestrator/orchestrator.go:519-526`): es el que impide que una sesión
   reanudada reprocese un fichero indefinidamente.
 - La huella se calcula en streaming, sin extraer el contenedor a disco
   (`internal/files/hashing.go:36-52`, `internal/files/hashing.go:68-86`); un contenedor ilegible produce `error` en el fichero
-  (`internal/orchestrator/orchestrator.go:447-451`).
+  (`internal/orchestrator/orchestrator.go:551-556`).
 - Si la búsqueda por hash no devuelve nada, se prueba la búsqueda por nombre
-  (`internal/orchestrator/orchestrator.go:507-539`): son dos peticiones por fichero.
+  (`internal/orchestrator/orchestrator.go:618-653`): son dos peticiones por fichero.
+- Un fallo permanente del proveedor deja el fichero en `error` con el motivo en
+  `error_message`; `not_found` queda para el juego que ningún proveedor conoce
+  (`internal/orchestrator/orchestrator.go:655-676`).
 - Los reintentos los hace la envoltura `RetryScraper`, no el orquestador: hasta 3 reintentos
   con retardo base de 2 s y duplicación exponencial (`app.go:195`, `app.go:204`,
   `internal/scraper/retry.go:112-159`). Los errores permanentes (401, 403 y 429) no se
   reintentan (`internal/scraper/scraper.go:63-74`, `internal/scraper/scraper.go:90-104`).
 - El limitador de tasa se consulta **antes de cada llamada** al proveedor
-  (`internal/orchestrator/orchestrator.go:483`, `:519`): un único depósito de tokens para
+  (`internal/orchestrator/orchestrator.go:591`, `:629`): un único depósito de tokens para
   toda la ejecución, así que la cadencia no crece con el número de workers
-  (`internal/orchestrator/orchestrator.go:346-352`).
+  (`internal/orchestrator/orchestrator.go:450-452`).
 
 ## Ver también
 

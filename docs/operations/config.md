@@ -10,7 +10,7 @@ sources:
   - internal/scraper/thegamesdb.go
   - app.go
   - main.go
-verified: 3d3136e
+verified: 1dbbfdf9ae26b4a8e705d3bea67bb6ada5e41f51
 status: current
 ---
 
@@ -48,7 +48,9 @@ la pestaña **Ajustes** de la interfaz.
    a identificarse quedan en `not_found` con el motivo en `error_message`
    (`internal/orchestrator/orchestrator.go:541-552`): en la siguiente ejecución vuelven a
    la cola, porque la selección de pendientes solo excluye `found` y `renamed`
-   (`internal/db/sessions.go:197-210`).
+   (`internal/db/sessions.go:197-210`). Un fallo del proveedor que no sea la cuota local
+   deja el fichero en `error` con su motivo (`internal/orchestrator/orchestrator.go:655-676`),
+   y también vuelve a la cola en la siguiente ejecución.
 4. El contador se reinicia solo cuando cambia el mes natural: el periodo se guarda como
    `YYYY-MM` (`internal/scraper/scraper.go:182-198,260-270`).
 

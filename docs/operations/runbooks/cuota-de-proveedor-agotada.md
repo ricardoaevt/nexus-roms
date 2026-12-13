@@ -6,14 +6,16 @@ sources:
   - internal/orchestrator/orchestrator.go
   - internal/scraper/screenscraper.go
   - internal/scraper/thegamesdb.go
-verified: 3d3136e
+verified: 1dbbfdf9ae26b4a8e705d3bea67bb6ada5e41f51
 status: current
 ---
 
 # Cuota de proveedor agotada
 
 **Síntomas:** el escaneo termina (o se queda sin trabajo) con muchos ficheros en estado
-`pending` o `not_found`; el registro del proceso muestra `scraper: monthly quota limit
+`pending` o `not_found` (los que no se pudieron buscar por la cuota local) o en `error`
+(los que falló un proveedor por otra causa); el registro del proceso muestra `scraper:
+monthly quota limit
 reached` o `scraper: quota exceeded`; la tabla de resultados no propone nombres para
 una parte de la colección.
 
