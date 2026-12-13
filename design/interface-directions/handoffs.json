@@ -12,12 +12,13 @@
       "note": "Applied in frontend/src/App.svelte and frontend/src/style.css: direction 03's command bar, command strip, state chips, dense results table and pinned bulk bar, with direction 10's neutral dark palette and teal accent. The log is a collapsible drawer; the settings pane keeps every field with a sticky save footer. Verified in the real app (wails build, both tabs captured and the four render defects fixed). Known gap: Platform, Year, Provider and Confidence stay empty until the backend sends per-file metadata."
     },
     "12-rail-inspector-focus-palette.html": {
-      "status": "sent",
+      "status": "implemented",
       "queued": false,
       "sentAt": "2026-12-13T14:52:53.982Z",
       "startedAt": null,
-      "implementedAt": null,
-      "feature": "odd/tasks/redesign-interface-directions.md"
+      "implementedAt": "2026-12-13T14:56:36.726Z",
+      "feature": "odd/tasks/redesign-interface-directions.md",
+      "note": "Applied in frontend/src/App.svelte and frontend/src/style.css: direction 02's 72px rail, the work-area top bar with folder, search, engine status and pause/stop, the results header, the state chips, the dense table and the 320px inspector, with direction 10's palette unchanged. Verified in the real app at its 1024x768 window (wails build, both tabs captured); the fixed table minimum that pushed the inspector out of the viewport was removed and the columns the engine cannot fill are dropped below 1200px. The inspector renders the metadata the Go backend does not send today as an explicit unavailable state."
     }
   }
 }
