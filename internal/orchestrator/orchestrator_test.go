@@ -116,6 +116,10 @@ func TestOrchestratorNotFound(t *testing.T) {
 
 	f, _ := database.GetFileByID(1)
 	assert.Equal(t, "not_found", f.Status)
+	// A provider that answers without finding the game is not a failure: the
+	// file is not found and it does not carry any error.
+	assert.False(t, f.ErrorMessage.Valid,
+		"a game that no provider knows must not carry an error message")
 }
 
 func TestOrchestratorPauseResume(t *testing.T) {
@@ -835,4 +839,154 @@ func TestOrchestratorResumeDoesNotLeaveAWorkerBlocked(t *testing.T) {
 	var done int
 	assert.NoError(t, database.Conn.QueryRow(`SELECT COUNT(*) FROM session_files WHERE status='found'`).Scan(&done))
 	assert.Equal(t, 40, done, "every file of the session must have been processed")
+}
+
+// sessionStatus reads the status of the latest session with plain SQL, so the
+// test observes what is persisted and not what the orchestrator believes.
+func sessionStatus(t *testing.T, database *db.DB) string {
+	t.Helper()
+
+	var status string
+	require.NoError(t, database.Conn.QueryRow(
+		`SELECT status FROM sessions ORDER BY id DESC LIMIT 1`).Scan(&status))
+	return status
+}
+
+// blockingProvider blocks until the test releases it, so the run is still in
+// flight when the test pauses it.
+type blockingProvider struct {
+	started chan struct{}
+	release chan struct{}
+	once    sync.Once
+}
+
+func (b *blockingProvider) Name() string          { return "BlockingProvider" }
+func (b *blockingProvider) CanSearchByHash() bool { return true }
+func (b *blockingProvider) CanSearchByName() bool { return true }
+func (b *blockingProvider) SearchByHash(ctx context.Context, _ scraper.SearchQuery) (*scraper.Metadata, error) {
+	b.once.Do(func() { close(b.started) })
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case <-b.release:
+	}
+	return &scraper.Metadata{Name: "Game", Region: "USA"}, nil
+}
+func (b *blockingProvider) SearchByName(ctx context.Context, query scraper.SearchQuery) (*scraper.Metadata, error) {
+	return b.SearchByHash(ctx, query)
+}
+
+// Rule (S7): the pause and the resume are persisted in the session of the
+// run in progress: the status of the session must tell that the run is
+// paused, so it can be resumed and so the interface does not report a paused
+// run as a running one.
+func TestPauseAndResumeArePersistedInTheSession(t *testing.T) {
+	tmpDir := t.TempDir()
+	database, err := db.InitDB(filepath.Join(tmpDir, "pause-status.db"))
+	require.NoError(t, err)
+	defer database.Close()
+
+	require.NoError(t, os.WriteFile(filepath.Join(tmpDir, "game.sfc"), []byte("rom content"), 0644))
+
+	provider := &blockingProvider{started: make(chan struct{}), release: make(chan struct{})}
+	final := make(chan string, 1)
+	o := orchestrator.NewOrchestrator(database, []scraper.Scraper{provider}, func(p orchestrator.Progress) {
+		if p.Status == "completed" || p.Status == "stopped" {
+			select {
+			case final <- p.Status:
+			default:
+			}
+		}
+	})
+	o.MaxWorkers = 1
+	require.NoError(t, o.Start(tmpDir))
+
+	// The run is in flight: the provider is blocked.
+	select {
+	case <-provider.started:
+	case <-time.After(15 * time.Second):
+		t.Fatal("the provider was never called")
+	}
+
+	o.Pause()
+	assert.Equal(t, "paused", sessionStatus(t, database),
+		"the pause must be persisted in the session of the run")
+
+	o.Resume()
+	assert.Equal(t, "running", sessionStatus(t, database),
+		"the resume must be persisted in the session of the run")
+
+	close(provider.release)
+	select {
+	case <-final:
+	case <-time.After(15 * time.Second):
+		t.Fatal("the run never finished")
+	}
+}
+
+// Rule (S7): a control call without a run does not persist anything: there is
+// no session to update yet.
+func TestPauseWithoutARunDoesNotPersistAnything(t *testing.T) {
+	database, err := db.InitDB(filepath.Join(t.TempDir(), "pause-no-run.db"))
+	require.NoError(t, err)
+	defer database.Close()
+
+	o := orchestrator.NewOrchestrator(database, nil, nil)
+
+	o.Pause()
+	o.Resume()
+
+	var sessions int
+	require.NoError(t, database.Conn.QueryRow(`SELECT COUNT(*) FROM sessions`).Scan(&sessions))
+	assert.Zero(t, sessions, "no session must be created by a control call")
+}
+
+// Rule (S8): a permanent failure of the provider leaves the file in "error"
+// with the reason of the failure: an unauthorized answer is not the same as a
+// game that nobody knows.
+func TestProviderFailureLeavesTheFileInError(t *testing.T) {
+	tmpDir := t.TempDir()
+	database, err := db.InitDB(filepath.Join(tmpDir, "provider-error.db"))
+	require.NoError(t, err)
+	defer database.Close()
+
+	require.NoError(t, os.WriteFile(filepath.Join(tmpDir, "game.sfc"), []byte("rom content"), 0644))
+
+	failing := mocks.NewScraper(t)
+	failing.On("Name").Return("FailingProvider").Maybe()
+	failing.On("CanSearchByHash").Return(true).Maybe()
+	failing.On("CanSearchByName").Return(true).Maybe()
+	failing.On("SearchByHash", mock.Anything, mock.Anything).
+		Return(nil, &scraper.HTTPError{Status: http.StatusUnauthorized, StatusText: "Unauthorized"}).Maybe()
+	failing.On("SearchByName", mock.Anything, mock.Anything).
+		Return(nil, &scraper.HTTPError{Status: http.StatusUnauthorized, StatusText: "Unauthorized"}).Maybe()
+
+	final := make(chan string, 1)
+	o := orchestrator.NewOrchestrator(database, []scraper.Scraper{failing}, func(p orchestrator.Progress) {
+		if p.Status == "completed" || p.Status == "stopped" {
+			select {
+			case final <- p.Status:
+			default:
+			}
+		}
+	})
+	o.MaxWorkers = 1
+	require.NoError(t, o.Start(tmpDir))
+
+	select {
+	case <-final:
+	case <-time.After(15 * time.Second):
+		t.Fatal("the run never finished")
+	}
+
+	file, err := database.GetFileByID(1)
+	require.NoError(t, err)
+	assert.Equal(t, "error", file.Status,
+		"a permanent failure of the provider must not look like a game that nobody knows")
+	require.True(t, file.ErrorMessage.Valid,
+		"the reason of the failure must be stored with the file")
+	assert.Contains(t, file.ErrorMessage.String, "FailingProvider",
+		"the reason must name the provider that failed")
+	assert.Contains(t, file.ErrorMessage.String, "401",
+		"the reason must carry the failure of the provider")
 }

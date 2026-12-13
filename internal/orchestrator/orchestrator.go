@@ -39,12 +39,18 @@ type Orchestrator struct {
 	db       *db.DB
 	scrapers []scraper.Scraper
 
-	// Control de flujo. mu guards cancel and resumeChan against concurrent
-	// control calls (Start/Stop/Pause/Resume).
+	// Control de flujo. mu guards cancel, resumeChan, sessionID and runStatus
+	// against concurrent control calls (Start/Stop/Pause/Resume).
 	mu         sync.Mutex
 	cancel     context.CancelFunc
 	resumeChan chan struct{}
 	isPaused   int32 // 0 = running, 1 = paused
+	// sessionID is the session of the run in progress. It is 0 when no run
+	// has started: a control call without a session persists nothing.
+	sessionID int64
+	// runStatus is the status of the run in progress: "running", "paused" or
+	// "stopped". It is empty when no run has started.
+	runStatus string
 
 	progCallback func(Progress)
 
@@ -125,6 +131,44 @@ func (l *RateLimiter) Wait(ctx context.Context) error {
 		case <-timer.C:
 		}
 	}
+}
+
+// providerFailures collects the failures of the providers of a search.
+//
+// A provider that fails is not the same as a provider that answers without
+// finding the game: the first one is an error, the second one is a plain
+// miss. The failure of a provider is kept once, with its name and its
+// reason, so the file can report it.
+type providerFailures struct {
+	failures []string
+	seen     map[string]bool
+}
+
+// add records the failure of a provider.
+//
+// The same provider is asked by hash and by name, so only its first reason
+// is kept: the file carries the reason of the failure, not one copy of it
+// per search.
+func (p *providerFailures) add(provider string, err error) {
+	if p.seen == nil {
+		p.seen = make(map[string]bool)
+	}
+	if p.seen[provider] {
+		return
+	}
+	p.seen[provider] = true
+	p.failures = append(p.failures, fmt.Sprintf("%s: %v", provider, err))
+}
+
+// empty reports whether every provider answered without a failure.
+func (p *providerFailures) empty() bool {
+	return len(p.failures) == 0
+}
+
+// message returns the reasons of the failures, ready to be stored with the
+// file.
+func (p *providerFailures) message() string {
+	return strings.Join(p.failures, "; ")
 }
 
 // cappedProviders keeps the providers that reached their monthly quota limit
@@ -307,9 +351,69 @@ func (o *Orchestrator) Start(rootPath string) error {
 	}
 
 	// 3. Iniciar trabajadores
+	// La sesión de la ejecución se guarda en el orquestador: la pausa y la
+	// reanudación tienen que persistir su estado en ella.
+	o.startRun(sessionID)
+
 	go o.workerLoop(ctx, sessionID, int32(len(pending)), rootPath)
 
 	return nil
+}
+
+// startRun remembers the session and the status of the run in progress.
+func (o *Orchestrator) startRun(sessionID int64) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.sessionID = sessionID
+	o.runStatus = "running"
+}
+
+// setRunStatus changes the status of the run and persists it in the session.
+//
+// The status is changed and written under the lock that orders the control
+// calls, so the persisted status is always the last requested one: a pause
+// that arrives after a stop does not leave the session looking like a paused
+// run.
+//
+// A run that is stopped does not change its status again: it is over. A
+// failure is reported in the log instead of being swallowed, but it never
+// aborts the control call that asked for it. When no run has started there is
+// no session to update, so nothing is persisted.
+func (o *Orchestrator) setRunStatus(status string) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+
+	if o.runStatus == "stopped" && status != "stopped" {
+		return
+	}
+	o.runStatus = status
+	if o.sessionID == 0 {
+		return
+	}
+	if err := o.db.UpdateSessionStatus(o.sessionID, status); err != nil {
+		slog.Error("could not update the status of the session", "session", o.sessionID, "status", status, "error", err)
+	}
+}
+
+// finishRun writes the final status of a finished run and forgets its
+// session.
+//
+// The write happens under the lock that orders the control calls, so a
+// control call that arrives at the same time cannot leave the session with a
+// status that does not match the run. The session is only forgotten when it
+// is still the one of the run that finished: a run that was superseded keeps
+// its own session.
+func (o *Orchestrator) finishRun(sessionID int64, status string) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+
+	if o.sessionID == sessionID {
+		o.runStatus = status
+		o.sessionID = 0
+	}
+	if err := o.db.UpdateSessionStatus(sessionID, status); err != nil {
+		slog.Error("could not update the status of the session", "session", sessionID, "status", status, "error", err)
+	}
 }
 
 func (o *Orchestrator) workerLoop(ctx context.Context, sessionID int64, total int32, rootPath string) {
@@ -318,9 +422,9 @@ func (o *Orchestrator) workerLoop(ctx context.Context, sessionID int64, total in
 		// The run cannot continue: the failure is reported instead of leaving
 		// the session silently stuck in the running state.
 		slog.Error("could not load the pending files of the session", "session", sessionID, "error", err)
-		if statusErr := o.db.UpdateSessionStatus(sessionID, "error"); statusErr != nil {
-			slog.Error("could not update the status of the session", "session", sessionID, "error", statusErr)
-		}
+		// The run is over: the session is marked as failed and a control
+		// call must not change its status.
+		o.finishRun(sessionID, "error")
 		if o.progCallback != nil {
 			o.progCallback(Progress{
 				Status:  "error",
@@ -360,9 +464,9 @@ func (o *Orchestrator) workerLoop(ctx context.Context, sessionID int64, total in
 	if ctx.Err() != nil {
 		status = "stopped"
 	}
-	if err := o.db.UpdateSessionStatus(sessionID, status); err != nil {
-		slog.Error("could not update the status of the session", "session", sessionID, "status", status, "error", err)
-	}
+	// The session of the run is forgotten: a control call that arrives now
+	// must not change the status of a session that is already over.
+	o.finishRun(sessionID, status)
 
 	if o.progCallback != nil {
 		o.progCallback(Progress{Status: status, APICounts: o.getAPICounts()})
@@ -469,6 +573,10 @@ func (o *Orchestrator) processFile(ctx context.Context, limiter *RateLimiter, ca
 		HashCRC32: hashes.CRC32,
 	}
 
+	// The failures of the providers are collected: a file that could not be
+	// searched well is not a file that nobody knows.
+	var failures providerFailures
+
 	for _, s := range o.scrapers {
 		if !s.CanSearchByHash() {
 			continue
@@ -494,11 +602,13 @@ func (o *Orchestrator) processFile(ctx context.Context, limiter *RateLimiter, ca
 				}
 				continue
 			}
-			// The provider failure is reported: the file is still marked as
-			// not found, but the reason of the failure is not lost.
+			// The provider failure is reported and its reason is kept with
+			// the file: a permanent failure is not a game that nobody knows.
 			slog.Error("the hash search failed", "provider", s.Name(), "file", displayName, "error", err)
+			failures.add(scraper.ProviderName(s), err)
+			continue
 		}
-		if err == nil && meta != nil {
+		if meta != nil {
 			o.applyMetadata(&f, meta, hashes.MD5, processed, total, s.Name())
 			return
 		}
@@ -530,23 +640,38 @@ func (o *Orchestrator) processFile(ctx context.Context, limiter *RateLimiter, ca
 				}
 				continue
 			}
+			// The provider failure is reported and its reason is kept with
+			// the file: a permanent failure is not a game that nobody knows.
 			slog.Error("the name search failed", "provider", s.Name(), "file", displayName, "error", err)
+			failures.add(scraper.ProviderName(s), err)
+			continue
 		}
-		if err == nil && meta != nil {
+		if meta != nil {
 			o.applyMetadata(&f, meta, hashes.MD5, processed, total, s.Name())
 			return
 		}
 	}
 
-	f.Status = "not_found"
-	// The file could not be searched in every provider: when one of them
-	// reached its monthly limit, the reason is stored with the file so the
-	// situation is observable and not silently reported as a plain miss.
-	if names := capped.names(); len(names) > 0 {
+	if !failures.empty() {
+		// No provider could identify the file and at least one of them
+		// failed: the file ends in error with the reason of the failure, so
+		// it is not mistaken for a game that nobody knows.
+		f.Status = "error"
 		f.ErrorMessage = sql.NullString{
-			String: fmt.Sprintf("no se pudo buscar en %s: se alcanzó el límite mensual de peticiones configurado",
-				strings.Join(names, ", ")),
-			Valid: true,
+			String: fmt.Sprintf("no se pudo buscar en %s", failures.message()),
+			Valid:  true,
+		}
+	} else {
+		f.Status = "not_found"
+		// The file could not be searched in every provider: when one of them
+		// reached its monthly limit, the reason is stored with the file so the
+		// situation is observable and not silently reported as a plain miss.
+		if names := capped.names(); len(names) > 0 {
+			f.ErrorMessage = sql.NullString{
+				String: fmt.Sprintf("no se pudo buscar en %s: se alcanzó el límite mensual de peticiones configurado",
+					strings.Join(names, ", ")),
+				Valid: true,
+			}
 		}
 	}
 	o.updateFileMetadata(f)
@@ -639,6 +764,10 @@ func (o *Orchestrator) applyMetadata(f *db.SessionFile, meta *scraper.Metadata, 
 
 func (o *Orchestrator) Pause() {
 	if atomic.CompareAndSwapInt32(&o.isPaused, 0, 1) {
+		// The pause is persisted in the session of the run: the state of the
+		// session must tell that the run is paused, so it can be resumed and
+		// so it is not reported as a running session.
+		o.setRunStatus("paused")
 		if o.progCallback != nil {
 			o.progCallback(Progress{Status: "paused"})
 		}
@@ -655,6 +784,9 @@ func (o *Orchestrator) Resume() {
 		// the pause already lifted.
 		close(ch)
 		o.mu.Unlock()
+		// The resume is persisted in the session of the run: the run is back
+		// in course.
+		o.setRunStatus("running")
 		if o.progCallback != nil {
 			o.progCallback(Progress{Status: "running"})
 		}
@@ -667,6 +799,10 @@ func (o *Orchestrator) Stop() {
 	o.mu.Unlock()
 	if cancel != nil {
 		cancel()
+		// The session is marked as stopped before the workers are released:
+		// the resume that unblocks them must not leave the session as
+		// "running".
+		o.setRunStatus("stopped")
 		o.Resume() // Asegurar que los trabajadores salgan de la pausa
 	}
 }
