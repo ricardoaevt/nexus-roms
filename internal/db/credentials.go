@@ -47,7 +47,7 @@ func (db *DB) SaveCredentials(creds APICredentials) error {
 			username=excluded.username,
 			password=CASE WHEN excluded.password='' THEN api_credentials.password ELSE excluded.password END,
 			api_key=CASE WHEN excluded.api_key='' THEN api_credentials.api_key ELSE excluded.api_key END,
-			base_url=excluded.base_url,
+			base_url=CASE WHEN excluded.base_url='' THEN api_credentials.base_url ELSE excluded.base_url END,
 			is_active=excluded.is_active,
 			search_by_hash=excluded.search_by_hash,
 			search_by_name=excluded.search_by_name

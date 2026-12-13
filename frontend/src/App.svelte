@@ -31,6 +31,10 @@
   let screenScraperUser = '';
   let screenScraperPass = '';
   let tgdbApiKey = '';
+  // La URL base no tiene campo visible en el formulario: se carga junto a las
+  // credenciales y se vuelve a enviar al guardar, para no borrarla.
+  let ssBaseUrl = '';
+  let tgdbBaseUrl = '';
   let namingTemplate = '{Name} ({Region})';
   let workerCount = 4;
   let requestsPerSecond = 4;
@@ -69,10 +73,15 @@
       }
       if (data.status === 'completed') {
           addLog('Proceso finalizado con éxito', 'success');
-          isScraping = false;
       }
       if (data.status === 'stopped') {
           addLog('Proceso detenido.', 'info');
+      }
+      // Los tres estados finales (completado, detenido y error) liberan la
+      // interfaz por el mismo camino: si la bandera se queda activa, la capa
+      // "ENGINE ACTIVE" tapa la aplicación, el botón de carpeta sigue
+      // deshabilitado y no se puede volver a escanear.
+      if (data.status === 'completed' || data.status === 'stopped' || data.status === 'error') {
           isScraping = false;
       }
     });
@@ -82,6 +91,7 @@
       if (ssCreds) {
         screenScraperUser = ssCreds.Username;
         screenScraperPass = ssCreds.Password;
+        ssBaseUrl = ssCreds.BaseURL || '';
         ssActive = ssCreds.IsActive;
         ssSearchByHash = ssCreds.SearchByHash;
         ssSearchByName = ssCreds.SearchByName;
@@ -90,6 +100,7 @@
       const tgdb = await GetAPICredentials('thegamesdb');
       if (tgdb) {
         tgdbApiKey = tgdb.APIKey;
+        tgdbBaseUrl = tgdb.BaseURL || '';
         tgdbActive = tgdb.IsActive;
         tgdbSearchByHash = tgdb.SearchByHash;
         tgdbSearchByName = tgdb.SearchByName;
@@ -189,8 +200,8 @@
 
   async function saveConfig() {
     try {
-      await SaveAPICredentials('screenscraper', screenScraperUser, screenScraperPass, '', '', ssSearchByHash, ssSearchByName, ssActive);
-      await SaveAPICredentials('thegamesdb', '', '', tgdbApiKey, '', tgdbSearchByHash, tgdbSearchByName, tgdbActive);
+      await SaveAPICredentials('screenscraper', screenScraperUser, screenScraperPass, '', ssBaseUrl, ssSearchByHash, ssSearchByName, ssActive);
+      await SaveAPICredentials('thegamesdb', '', '', tgdbApiKey, tgdbBaseUrl, tgdbSearchByHash, tgdbSearchByName, tgdbActive);
       
       await SaveConfigValue('naming_template', namingTemplate);
 
@@ -329,7 +340,7 @@
             </div>
 
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 0.5rem;">
-              {#if progress.status === 'idle' || progress.status === 'stopped' || progress.status === 'completed'}
+              {#if progress.status === 'idle' || progress.status === 'stopped' || progress.status === 'completed' || progress.status === 'error'}
                 <button class="btn btn-primary" style="grid-column: span 2; padding: 1.25rem;" on:click={start}>
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.5-1 1-4c1.5 0 3 .5 3 .5L9 12z"/><path d="M15 6h5s.5 1 1 4c-1.5 0-3-.5-3-.5L15 6z"/></svg>
                   START ENGINE
